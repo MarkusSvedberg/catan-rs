@@ -23,7 +23,6 @@ pub fn generate_board() -> Board {
     // Populate neighbouring nodes
     for e in &edges {
         let (n1, n2) = e.0;
-        dbg!(e.1);
         if !nodes.get_mut(n1).expect("Edge from undefined node 1").neighbours.insert(*n2) {
             panic!("Added same neighbour: {n2:?} to node {n1:?} twice");
         }
