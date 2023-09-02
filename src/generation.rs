@@ -135,7 +135,19 @@ fn generate_faces() -> FaceMap {
                 bandit = true;
             }
 
-            faces.insert(index, Face { resource_type, roll, index, bandit });
+            let mut nodes = [(0, 0); 6];
+            let is = x * 2;
+            for (idx, i) in (is..=is+2).enumerate() {
+                let offset = if y <= 2 { 0 } else { 1i8 };
+                nodes[idx] = ((i as i8 + offset) as u8, y);
+            }
+
+            for (idx, i) in (is..=is+2).enumerate() {
+                let offset = if y < 2 { 1 } else { 0 };
+                nodes[idx+3] = ((i as i8 + offset) as u8, y+1);
+            }
+
+            faces.insert(index, Face { resource_type, roll, index, bandit, nodes });
         }
     }
 
