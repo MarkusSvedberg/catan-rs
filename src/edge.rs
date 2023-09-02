@@ -1,12 +1,12 @@
 use std::{collections::HashMap, fmt::Debug};
 
-use crate::{Player, NodeIdx};
+use crate::{NodeIdx, PlayerColor};
 
 pub type EdgeIdx = (NodeIdx, NodeIdx);
 pub type EdgeMap = HashMap<EdgeIdx, Edge>;
 
 pub struct Edge {
-    pub road: Option<Player>,
+    pub road: Option<PlayerColor>,
     pub index: EdgeIdx,
 }
 
