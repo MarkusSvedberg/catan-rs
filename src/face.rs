@@ -22,11 +22,11 @@ impl Debug for Face {
     }
 }
 
-pub fn print_faces(faces: &mut HashMap<FaceIdx, Face>) {
+pub fn print_faces(faces: &HashMap<FaceIdx, Face>) {
     for_each_face(faces, |f: &Face| println!("{f:?}"));
 }
 
-pub fn for_each_face(faces: &mut HashMap<FaceIdx, Face>, func: impl Fn(&Face) -> ()) -> () {
+pub fn for_each_face(faces: &HashMap<FaceIdx, Face>, func: impl Fn(&Face) -> ()) -> () {
     let xs = [3, 4, 5, 4, 3];
     for y in 0..5u8 {
         for x in 0u8..xs[y as usize] {

@@ -20,12 +20,12 @@ impl Debug for Edge {
     }
 }
 
-pub fn print_edges(edges: &mut HashMap<EdgeIdx, Edge>) {
+pub fn print_edges(edges: &HashMap<EdgeIdx, Edge>) {
     for_each_edge(edges, |e: &Edge| println!("{e:?}"))
 }
 
 
-pub fn for_each_edge(edges: &mut HashMap<EdgeIdx, Edge>, func: impl Fn(&Edge) -> ()) {
+pub fn for_each_edge(edges: &HashMap<EdgeIdx, Edge>, func: impl Fn(&Edge) -> ()) {
     let xs = [7, 9, 11, 11, 9, 7];
 
     // Horizontal edges

@@ -48,11 +48,11 @@ impl Debug for Node {
     }
 }
 
-pub fn print_nodes(nodes: &mut HashMap<NodeIdx, Node>) {
+pub fn print_nodes(nodes: &HashMap<NodeIdx, Node>) {
     for_each_node(nodes, |n: &Node| println!("{n:?}"));
 }
 
-pub fn for_each_node(nodes: &mut HashMap<NodeIdx, Node>, func: impl Fn(&Node) -> ()) {
+pub fn for_each_node(nodes: &HashMap<NodeIdx, Node>, func: impl Fn(&Node) -> ()) {
     let xs = [7, 9, 11, 11, 9, 7];
     for y in 0u8..6 {
         for x in 0u8..xs[y as usize] {

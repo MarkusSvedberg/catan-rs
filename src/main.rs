@@ -46,11 +46,19 @@ pub struct Board {
     edges: EdgeMap,
 }
 
+impl Debug for Board {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        writeln!(f, "Board: {{")?;
+        face::print_faces(&self.faces);
+        node::print_nodes(&self.nodes);
+        edge::print_edges(&self.edges);
+        write!(f, "}}")
+    }
+}
+
 fn main() {
     let mut board = generation::generate_board();
 
-    face::print_faces(&mut board.faces);
-    node::print_nodes(&mut board.nodes);
-    edge::print_edges(&mut board.edges);
+    dbg!(board);
 
 }
