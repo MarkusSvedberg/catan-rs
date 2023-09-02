@@ -9,11 +9,11 @@ const HARBOR_LOCATIONS: [EdgeIdx; 9] = [((0,  0), (1,  0)),
                                         ((3,  1), (4,  1)),
                                         ((7,  1), (8,  1)),
                                         ((0,  1), (0,  2)),
-                                        ((10, 3), (10, 4)),
-                                        ((0,  5), (0,  6)),
-                                        ((7,  6), (8,  6)),
-                                        ((0,  7), (1,  7)),
-                                        ((3,  7), (4,  7))];
+                                        ((10, 2), (10, 3)),
+                                        ((0,  3), (0,  4)),
+                                        ((7,  4), (8,  4)),
+                                        ((0,  5), (1,  5)),
+                                        ((3,  5), (4,  5))];
 
 pub fn generate_board() -> Board {
     let faces: FaceMap = generate_faces();
@@ -23,6 +23,7 @@ pub fn generate_board() -> Board {
     // Populate neighbouring nodes
     for e in &edges {
         let (n1, n2) = e.0;
+        dbg!(e.1);
         if !nodes.get_mut(n1).expect("Edge from undefined node 1").neighbours.insert(*n2) {
             panic!("Added same neighbour: {n2:?} to node {n1:?} twice");
         }
@@ -60,9 +61,33 @@ fn generate_edges() -> EdgeMap {
         }
     }
 
-    for y in 0u8..5 {
+    for y in 0u8..2 {
+        for x in (1u8..=xs[y as usize]).step_by(2) {
+            let n1: NodeIdx = (x-1, y);
+            let n2: NodeIdx = (x, y+1);
+            let index: EdgeIdx = (n1, n2);
+
+            if edges.insert(index, Edge { road: None, index } ).is_some() {
+                panic!("Overwrote edge {n1:?}, {n2:?}");
+            };
+        }
+    }
+
+    { let y = 2;
         for x in (0u8..xs[y as usize]).step_by(2) {
             let n1: NodeIdx = (x, y);
+            let n2: NodeIdx = (x, y+1);
+            let index: EdgeIdx = (n1, n2);
+
+            if edges.insert(index, Edge { road: None, index } ).is_some() {
+                panic!("Overwrote edge {n1:?}, {n2:?}");
+            };
+        }
+    }
+
+    for y in 3u8..5 {
+        for x in (0u8..xs[y as usize + 1]).step_by(2) {
+            let n1: NodeIdx = (x+1, y);
             let n2: NodeIdx = (x, y+1);
             let index: EdgeIdx = (n1, n2);
 

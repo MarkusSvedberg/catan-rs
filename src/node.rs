@@ -18,10 +18,33 @@ impl Debug for Node {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Node {:?}: ", self.index)?;
         match self.settlement {
-            Some(Settlement::Village(p)) => write!(f, "{:6?} village", p),
-            Some(Settlement::City(p)) => write!(f, "{:6?} city", p),
-            None => write!(f, ""),
+            Some(Settlement::Village(p)) => write!(f, "{:6?} village", p)?,
+            Some(Settlement::City(p)) => write!(f, "{:6?} city", p)?,
+            None => write!(f, "")?,
         }
+
+        write!(f, "neighbours: {{")?;
+
+        let len = self.neighbours.len();
+        for (i, n) in self.neighbours.iter().enumerate() {
+            write!(f, "{:?}", *n)?;
+            if i != len-1 {
+                write!(f, ", ")?;
+            }
+        }
+        write!(f, "}}")?;
+
+        if let Some(res) = self.harbor {
+            match res {
+                HarborResource::Wildcard => write!(f, ", Wildcard port"),
+                HarborResource::Resource(r) => write!(f, ", {r:?} port"),
+            }
+
+        } else {
+            write!(f, "")
+        }
+
+
     }
 }
 

@@ -13,7 +13,7 @@ pub struct Face {
 
 impl Debug for Face {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        write!(f, "Face {:?}:{:2}-", self.index, self.roll)?;
+        write!(f, "Face {:?}: {:2}-", self.index, self.roll)?;
         if let Some(res) = self.resource_type {
             write!(f, "{:6?}", res)
         } else {
