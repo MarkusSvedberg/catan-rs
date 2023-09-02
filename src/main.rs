@@ -20,6 +20,8 @@ use input::Action;
 mod placement;
 use placement::{place_city, place_village};
 
+mod renderer;
+
 #[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq)]
 pub enum PlayerColor {
     Red,
@@ -56,7 +58,9 @@ fn calc_player_score(p: &Player, board: &Board) -> u8 {
 
 const NUM_PLAYERS: usize = 4;
 
-fn main() {
+use renderer::conf;
+#[macroquad::main(conf)]
+async fn main() {
     let mut board = generation::generate_board();
     let mut colors = random_colors();
     let mut players = vec![];
@@ -68,9 +72,11 @@ fn main() {
         players.push( Player { id, color, hand: vec![], roads: vec![], settlements: vec![] } );
     }
     
-    scores[(NUM_PLAYERS-1) as usize] = 10;
+    renderer::render(&board).await;
 
+    let mut turn: u8 = 1;
     'gameloop: loop {
+        println!("-----------------TURN {turn} -------------------");
         for p in &mut players {
             loop {
                 let a = input::get_valid_action(p, &mut board);
@@ -81,19 +87,20 @@ fn main() {
                     Action::EndTurn      => break,
                     _ => unimplemented!()
                 }
-            }
-            
 
-            scores[p.id] = calc_player_score(p, &board);
 
-            node::print_nodes(&board.nodes);
-            println!();
-
-            if scores[p.id] >= 10 {
-                println!("{:?} won!", p.color);
-                break 'gameloop
-            }
+                scores[p.id] = calc_player_score(p, &board);
+                if scores[p.id] >= 10 {
+                    println!("{:?} won!", p.color);
+                    break 'gameloop
+                }
+                
+                renderer::render(&board).await;
+            }                
+            renderer::render(&board).await;
+            println!()
         }
+        turn += 1;
     }
 }
 
