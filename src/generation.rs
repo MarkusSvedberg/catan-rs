@@ -1,0 +1,170 @@
+use std::collections::{HashMap, HashSet};
+
+use crate::face::{FaceIdx, Face, FaceMap};
+use crate::node::{NodeIdx, Node, NodeMap};
+use crate::edge::{EdgeIdx, Edge, EdgeMap};
+use crate::{Resource, HarborResource, Board};
+
+const HARBOR_LOCATIONS: [EdgeIdx; 9] = [((0,  0), (1,  0)),
+                                        ((3,  1), (4,  1)),
+                                        ((7,  1), (8,  1)),
+                                        ((0,  1), (0,  2)),
+                                        ((10, 3), (10, 4)),
+                                        ((0,  5), (0,  6)),
+                                        ((7,  6), (8,  6)),
+                                        ((0,  7), (1,  7)),
+                                        ((3,  7), (4,  7))];
+
+pub fn generate_board() -> Board {
+    let faces: FaceMap = generate_faces();
+    let edges: EdgeMap = generate_edges();
+    let mut nodes: NodeMap = generate_nodes();
+    
+    // Populate neighbouring nodes
+    for e in &edges {
+        let (n1, n2) = e.0;
+        if !nodes.get_mut(n1).expect("Edge from undefined node 1").neighbours.insert(*n2) {
+            panic!("Added same neighbour: {n2:?} to node {n1:?} twice");
+        }
+        if !nodes.get_mut(n2).expect("Edge from undefined node 2").neighbours.insert(*n1) {
+            panic!("Added same neighbour: {n1:?} to node {n2:?} twice");
+        }
+    }
+
+    // Add harbors
+    let mut harbors = random_harbors();
+
+    for (n1, n2) in &HARBOR_LOCATIONS {
+        let h = harbors.pop().expect("Not enough harbors?!");
+
+        nodes.get_mut(n1).expect("No node at harbor location 1").harbor = Some(h);
+        nodes.get_mut(n2).expect("No node at harbor location 2").harbor = Some(h);
+    }
+
+
+    Board { faces, nodes, edges }
+
+}
+
+fn generate_edges() -> EdgeMap {
+    let mut edges: EdgeMap = HashMap::new();
+
+    let xs = [7, 9, 11, 11, 9, 7];
+    for y in 0u8..6 {
+        for x in 0u8..xs[y as usize]-1 {
+            let n1: NodeIdx = (x, y);
+            let n2: NodeIdx = (x+1, y);
+            let index: EdgeIdx = (n1, n2);
+
+            edges.insert(index, Edge { road: None, index, } );
+        }
+    }
+
+    for y in 0u8..5 {
+        for x in (0u8..xs[y as usize]).step_by(2) {
+            let n1: NodeIdx = (x, y);
+            let n2: NodeIdx = (x, y+1);
+            let index: EdgeIdx = (n1, n2);
+
+            if edges.insert(index, Edge { road: None, index } ).is_some() {
+                panic!("Overwrote edge {n1:?}, {n2:?}");
+            };
+        }
+    }
+
+    edges
+}
+
+fn generate_nodes() -> NodeMap {
+    let mut nodes: NodeMap = HashMap::new();
+
+    let xs = [7, 9, 11, 11, 9, 7];
+    for y in 0u8..6 {
+        for x in 0u8..xs[y as usize] {
+            let index: NodeIdx = (x,y);
+            nodes.insert(index, Node { settlement: None, index, harbor: None, neighbours: HashSet::new() } );
+        }
+    }
+
+    nodes
+}
+
+fn generate_faces() -> FaceMap {
+    let mut faces: FaceMap = HashMap::new();
+    let mut tiles = random_faces();
+    let mut values = dice_values();
+
+    let xs = [3, 4, 5, 4, 3];
+    for y in 0..5u8 {
+        for x in 0u8..xs[y as usize] {
+            let resource_type = tiles.pop().expect("Ran out of tiles?!");
+            let index: FaceIdx = (x, y);                
+            
+            let roll: u8;
+            if resource_type.is_some() {
+                roll = values.pop().expect("Ran out of numbers?");
+            } else {
+                roll = 7;
+            }
+
+            faces.insert(index, Face { resource_type, roll, index });
+        }
+    }
+
+    faces
+}
+
+fn random_harbors() -> Vec<HarborResource> {
+    let mut harbors = vec![HarborResource::Wildcard; 4];
+    harbors.push(HarborResource::Resource(crate::Resource::Wood));
+    harbors.push(HarborResource::Resource(crate::Resource::Brick));
+    harbors.push(HarborResource::Resource(crate::Resource::Sheep));
+    harbors.push(HarborResource::Resource(crate::Resource::Ore));
+    harbors.push(HarborResource::Resource(crate::Resource::Wheat));
+
+    use rand::seq::SliceRandom;
+    harbors.shuffle(&mut rand::thread_rng());
+
+    harbors
+}
+
+fn random_faces() -> Vec<Option<Resource>> {
+    let woods = vec![Some(Resource::Wood); 4];
+    let bricks = vec![Some(Resource::Brick); 3];
+    let sheep = vec![Some(Resource::Sheep); 4];
+    let ores = vec![Some(Resource::Ore); 3];
+    let wheats = vec![Some(Resource::Wheat); 4];
+    
+    let mut faces = vec![None];
+    faces.extend(woods);
+    faces.extend(bricks);
+    faces.extend(sheep);
+    faces.extend(ores);
+    faces.extend(wheats);
+    
+    use rand::seq::SliceRandom;
+    faces.shuffle(&mut rand::thread_rng());
+
+    faces
+}
+
+fn dice_values() -> Vec<u8> {
+    let mut values = vec![];
+
+    for i in 2u8..=12 {
+        if i == 7 {
+            continue;
+        } 
+
+        values.push(i);
+
+        if i != 2 && i != 12 {
+            values.push(i);
+        }
+    }
+
+    use rand::seq::SliceRandom;
+    values.shuffle(&mut rand::thread_rng());
+
+    values
+}

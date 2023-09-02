@@ -1,3 +1,4 @@
+use std::collections::HashSet;
 use std::{collections::HashMap, fmt::Debug};
 
 use crate::Settlement;
@@ -8,8 +9,9 @@ pub type NodeMap = HashMap<NodeIdx, Node>;
 
 pub struct Node {
     pub settlement: Option<Settlement>,
-    pub Harbor: Option<HarborResource>,
+    pub harbor: Option<HarborResource>,
     pub index: NodeIdx,
+    pub neighbours: HashSet<NodeIdx>,
 }
 
 impl Debug for Node {

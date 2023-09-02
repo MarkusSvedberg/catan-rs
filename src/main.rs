@@ -1,13 +1,13 @@
 use std::{collections::HashMap, fmt::Debug};
 
-mod faces;
-use faces::{FaceIdx, Face, FaceMap};
+mod face;
+use face::{FaceIdx, Face, FaceMap};
 
-mod nodes;
-use nodes::{NodeIdx, Node, NodeMap};
+mod node;
+use node::{NodeIdx, Node, NodeMap};
 
-mod edges;
-use edges::{EdgeIdx, Edge, EdgeMap};
+mod edge;
+use edge::{EdgeIdx, Edge, EdgeMap};
 
 mod generation;
 
@@ -49,8 +49,8 @@ pub struct Board {
 fn main() {
     let mut board = generation::generate_board();
 
-    faces::print_faces(&mut board.faces);
-    nodes::print_nodes(&mut board.nodes);
-    edges::print_edges(&mut board.edges);
+    face::print_faces(&mut board.faces);
+    node::print_nodes(&mut board.nodes);
+    edge::print_edges(&mut board.edges);
 
 }
