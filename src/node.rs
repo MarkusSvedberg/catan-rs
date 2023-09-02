@@ -1,8 +1,7 @@
 use std::collections::HashSet;
 use std::{collections::HashMap, fmt::Debug};
 
-use crate::board::Settlement;
-use crate::board::HarborResource;
+use crate::board::{Settlement, SettlementType, HarborResource};
 
 pub type NodeIdx = (u8, u8);
 pub type NodeMap = HashMap<NodeIdx, Node>;
@@ -17,13 +16,16 @@ pub struct Node {
 impl Debug for Node {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "Node {:?}: ", self.index)?;
-        match self.settlement {
-            Some(Settlement::Village(p)) => write!(f, "{:6?} village", p)?,
-            Some(Settlement::City(p)) => write!(f, "{:6?} city", p)?,
-            None => write!(f, "")?,
-        }
+        if let Some(s) = &self.settlement {
+            let p = s.player;
 
-        write!(f, "neighbours: {{")?;
+            match s.settlement_type {
+                SettlementType::Village => write!(f, "{:6?} village. ", p)?,
+                SettlementType::City => write!(f, "{:6?} city. ", p)?,
+            }
+        } 
+
+        write!(f, "Neighbours: {{")?;
 
         let len = self.neighbours.len();
         for (i, n) in self.neighbours.iter().enumerate() {
