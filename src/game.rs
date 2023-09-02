@@ -44,9 +44,6 @@ impl Game {
         let scores = [0u8; NUM_PLAYERS];
         
         let mut board = generation::generate_board();
-        board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(players[0].color);
-        board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(players[0].color);
-    
         let mut renderer = Renderer::new(&mut board);
 
         renderer.initialize_font().await;
@@ -74,6 +71,10 @@ impl Game {
             println!()
         }
         return false;
+    }
+
+    pub async fn render(&self) {
+        self.renderer.render(&self.board).await;
     }
 }
 
