@@ -1,5 +1,6 @@
 use std::fmt::Debug;
 
+use macroquad::window::next_frame;
 use strum::{IntoEnumIterator, EnumIter};
 
 mod face;
@@ -75,7 +76,10 @@ async fn main() {
     board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(players[0].color);
     board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(players[0].color);
 
-    renderer::render(&board).await;
+    let mut renderer = renderer::Renderer::new(&mut board);
+    renderer.initialize_font().await;
+    renderer.render(&board).await;
+
 
     let mut turn: u8 = 1;
     'gameloop: loop {
@@ -98,9 +102,9 @@ async fn main() {
                     break 'gameloop
                 }
                 
-                renderer::render(&board).await;
+                renderer.render(&board).await;
             }                
-            renderer::render(&board).await;
+            renderer.render(&board).await;
             println!()
         }
         turn += 1;

@@ -1,6 +1,8 @@
+use std::collections::HashMap;
+
 use macroquad::prelude::*;
 
-use crate::{board::{Board, Resource, SettlementType}, PlayerColor};
+use crate::{board::{Board, Resource, SettlementType}, PlayerColor, face::Face};
 
 const SQ3: f32 = 1.73205080757;
 
@@ -30,118 +32,147 @@ pub fn conf() -> Conf {
     }
 }
 
+pub struct Renderer {
+    faces_pos: HashMap<(u8,u8), (f32, f32)>,
+    nodes_pos: HashMap<(u8,u8), (f32, f32)>,
+    font: Option<Font>,
+}
 
-pub async fn render(board: &Board) {
-    let mut font = load_ttf_font("/System/Library/Fonts/Supplemental/Cochin.ttc")
-        .await
-        .unwrap();
-    font.set_filter(FilterMode::Nearest);
+impl Renderer {
+    pub fn new(board: &Board) -> Self{
+        let mut faces_pos = HashMap::new();
+        let mut nodes_pos = HashMap::new();
 
-    clear_background(BLUE);
+        let offsets = [0.0, -HEX_WIDTH, -2.0*HEX_WIDTH, -HEX_WIDTH, 0.0];
+        let xs = [3u8, 4, 5, 4, 3];
+        for y in 0u8..5 {
+            for x in 0..xs[y as usize] {
+                board.faces.get(&(x,y)).expect("tried to render face outside of board");
 
-    let offsets = [0.0, -HEX_WIDTH, -2.0*HEX_WIDTH, -HEX_WIDTH, 0.0];
-    let xs = [3, 4, 5, 4, 3];
-    for y in 0..5 {
-        for x in 0..xs[y] {
-            let face = board.faces.get(&(x as u8,y as u8)).expect("Rendering tile outside board?!");
-            let face_color = match face.resource_type {
-                Some(Resource::Wood) => DARKGREEN,
-                Some(Resource::Brick) => Color::from_hex(0xed705a),
-                Some(Resource::Sheep) => GREEN,
-                Some(Resource::Ore) => GRAY,
-                Some(Resource::Wheat) => YELLOW,
-                None => Color::from_hex(0xc2a042),
-            };
+                let xx = OFFSET_X + (x as f32 * 2.0*HEX_WIDTH) + offsets[y as usize];
+                let yy = OFFSET_Y + (y as f32 * 2.0*HEX_HEIGHT);
 
-            let xx = OFFSET_X + (x as f32 * 2.0*HEX_WIDTH) + offsets[y];
-            let yy = OFFSET_Y + (y as f32 * 2.0*HEX_HEIGHT);
-            // background/paths
-            draw_hexagon(xx, yy, 
-                HEX_RADIUS, 0.0, true, 
-                BLACK, BEIGE);
-
-            // face
-            draw_hexagon(xx, yy, 
-                         HEX_RADIUS-HEX_BORDER_WIDTH, 0.0, true, 
-                         BEIGE, face_color);
-
-            // Do not render dice box if we are a seven
-            if face.roll == 7 {
-                continue;
+                faces_pos.insert((x, y), (xx, yy));
             }
-
-            // Dice box
-            draw_rectangle(xx - 20.0, yy - 10.0, 40.0, 40.0, Color::from_hex(0xe8e2d1));
-            draw_rectangle_lines(xx - 20.0, yy - 10.0, 40.0, 40.0, 2.0, BLACK);
-
-            // Roll text
-            let text = &face.roll.to_string();
-            let text_color = if face.roll == 6 || face.roll == 8 { RED } else { BLACK };
-            let text_params: TextParams<'_> = TextParams { color: text_color, font_size: 36, font: Some(&font), ..Default::default() };
-            let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
-            
-            draw_text_ex(text, xx-center.x, yy-center.y+5.0, text_params);
-
-            // Roll dots
-            let dots = match face.roll {
-                2 | 12 => ".",
-                3 | 11 => "..",
-                4 | 10 => "...",
-                5 | 9 => "....",
-                6 | 8 => ".....",
-                7 => "", 
-                _ => unreachable!("Invalid roll count!"),
-            };
-
-            let text_params: TextParams<'_> = TextParams { color: text_color, font_size: 28, font: Some(&font), ..Default::default() };
-            let center = get_text_center(dots, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
-            draw_text_ex(dots, xx-center.x, yy-center.y+22.0, text_params);
-
         }
-    } // end tile render
 
-    // road rendering
-    for e in &board.edges {
-        if let Some(road) = e.1.road {
-            let (n1, n2) = e.0;
-            let color = get_player_color(road);
-            let (x1, y1) = calc_node_pos(*n1);
-            let (x2, y2) = calc_node_pos(*n2);
+        let xs = [7, 9, 11, 11, 9, 7];
+        for y in 0u8..6 {
+            for x in 0u8..xs[y as usize] {
+                board.nodes.get(&(x,y)).expect("tried to render node outside of board");
 
-            draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
-            draw_line(x1, y1, x2, y2, ROAD_WIDTH-4.0, color);
-
+                let (xx, yy) = calc_node_pos((x, y));
+                nodes_pos.insert((x,y), (xx, yy));
+            }
         }
+
+        Self { faces_pos, nodes_pos, font: None }
     }
 
-    // settlement rendering
-    let xs = [7, 9, 11, 11, 9, 7];
-    for y in 0u8..6 {
-        for x in 0u8..xs[y as usize] {
-            let node = board.nodes.get(&(x,y)).expect("tried to render node outside of board");
-            if node.settlement.is_none() {
-                continue;
+    pub async fn initialize_font(&mut self) {
+        let mut font = load_ttf_font("/System/Library/Fonts/Supplemental/Cochin.ttc").await.unwrap();
+        font.set_filter(FilterMode::Nearest);
+        self.font = Some(font);
+    }
+
+    pub async fn render(&self, board: &Board) {
+        clear_background(BLUE);
+    
+        let xs = [3u8, 4, 5, 4, 3];
+        for y in 0u8..5 {
+            for x in 0..xs[y as usize] {
+                let face = board.faces.get(&(x as u8,y as u8)).expect("Rendering tile outside board?!");
+                let face_color = get_tile_color(face);
+    
+                let (xx, yy) = *self.faces_pos.get(&(x, y)).expect("Face position not pre-calculated?");
+                // background/paths
+                draw_hexagon(xx, yy, 
+                    HEX_RADIUS, 0.0, true, 
+                    BLACK, BEIGE);
+    
+                // face
+                draw_hexagon(xx, yy, 
+                             HEX_RADIUS-HEX_BORDER_WIDTH, 0.0, true, 
+                             BEIGE, face_color);
+    
+                // Do not render dice box if we are a seven
+                if face.roll == 7 {
+                    continue;
+                }
+    
+                // Dice box
+                draw_rectangle(xx - 20.0, yy - 10.0, 40.0, 40.0, Color::from_hex(0xe8e2d1));
+                draw_rectangle_lines(xx - 20.0, yy - 10.0, 40.0, 40.0, 2.0, BLACK);
+    
+                // Roll text
+                let text = &face.roll.to_string();
+                let text_color = if face.roll == 6 || face.roll == 8 { RED } else { BLACK };
+                let text_params: TextParams<'_> = TextParams { color: text_color, font_size: 36, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
+                let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
+                
+                draw_text_ex(text, xx-center.x, yy-center.y+5.0, text_params);
+    
+                // Roll dots
+                let dots = match face.roll {
+                    2 | 12 => ".",
+                    3 | 11 => "..",
+                    4 | 10 => "...",
+                    5 | 9 => "....",
+                    6 | 8 => ".....",
+                    7 => "", 
+                    _ => unreachable!("Invalid roll count!"),
+                };
+    
+                let text_params: TextParams<'_> = TextParams { color: text_color, font_size: 28, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
+                let center = get_text_center(dots, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
+                draw_text_ex(dots, xx-center.x, yy-center.y+22.0, text_params);
+    
             }
-
-            let settlement = node.settlement.as_ref().unwrap();
-            let (xx, yy) = calc_node_pos((x, y));
-            let color = get_player_color(settlement.player);
-
-            if settlement.settlement_type == SettlementType::Village {
-                let v1 = Vec2::new(xx-VILLAGE_WIDTH, yy-VILLAGE_WIDTH);
-                let v2 = Vec2::new(xx+VILLAGE_WIDTH, yy-VILLAGE_WIDTH);
-                let v3 = Vec2::new(xx, yy+VILLAGE_WIDTH);
-
-                draw_triangle(v1, v2, v3, color);
-                draw_triangle_lines(v1, v2, v3, 4.0, BLACK);
-            } else {
-                draw_rectangle(xx-CITY_WIDTH, yy-CITY_WIDTH, CITY_WIDTH*2.0, CITY_WIDTH*2.0, color);
-                draw_rectangle_lines(xx-CITY_WIDTH, yy-CITY_WIDTH, CITY_WIDTH*2.0, CITY_WIDTH*2.0, 4.0, BLACK);
+        } // end tile render
+    
+        // road rendering
+        for e in &board.edges {
+            if let Some(road) = e.1.road {
+                let (n1, n2) = e.0;
+                let color = get_player_color(road);
+                let (x1, y1) = *self.nodes_pos.get(n1).expect("node position not pre-calculated?");
+                let (x2, y2) = *self.nodes_pos.get(n2).expect("node position not pre-calculated?");
+    
+                draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
+                draw_line(x1, y1, x2, y2, ROAD_WIDTH-4.0, color);
+    
             }
         }
-    } // end settlement rendering
-
-    next_frame().await;
+    
+        // settlement rendering
+        let xs = [7, 9, 11, 11, 9, 7];
+        for y in 0u8..6 {
+            for x in 0u8..xs[y as usize] {
+                let node = board.nodes.get(&(x,y)).expect("tried to render node outside of board");
+                if node.settlement.is_none() {
+                    continue;
+                }
+    
+                let settlement = node.settlement.as_ref().unwrap();
+                let (xx, yy) = *self.nodes_pos.get(&(x,y)).expect("node position not pre-calculated?");
+                let color = get_player_color(settlement.player);
+    
+                if settlement.settlement_type == SettlementType::Village {
+                    let v1 = Vec2::new(xx-VILLAGE_WIDTH, yy-VILLAGE_WIDTH);
+                    let v2 = Vec2::new(xx+VILLAGE_WIDTH, yy-VILLAGE_WIDTH);
+                    let v3 = Vec2::new(xx, yy+VILLAGE_WIDTH);
+    
+                    draw_triangle(v1, v2, v3, color);
+                    draw_triangle_lines(v1, v2, v3, 4.0, BLACK);
+                } else {
+                    draw_rectangle(xx-CITY_WIDTH, yy-CITY_WIDTH, CITY_WIDTH*2.0, CITY_WIDTH*2.0, color);
+                    draw_rectangle_lines(xx-CITY_WIDTH, yy-CITY_WIDTH, CITY_WIDTH*2.0, CITY_WIDTH*2.0, 4.0, BLACK);
+                }
+            }
+        } // end settlement rendering
+    
+        next_frame().await;
+    }   
 }
 
 fn calc_node_pos(coordinates: (u8, u8)) -> (f32, f32) {
@@ -171,6 +202,17 @@ fn calc_node_pos(coordinates: (u8, u8)) -> (f32, f32) {
     }
 
     (xx, yy)
+}
+
+fn get_tile_color(face: &Face) -> Color {
+    return match face.resource_type {
+        Some(Resource::Wood) => DARKGREEN,
+        Some(Resource::Brick) => Color::from_hex(0xed705a),
+        Some(Resource::Sheep) => GREEN,
+        Some(Resource::Ore) => GRAY,
+        Some(Resource::Wheat) => YELLOW,
+        None => Color::from_hex(0xc2a042),
+    }
 }
 
 fn get_player_color(player: PlayerColor) -> Color {
