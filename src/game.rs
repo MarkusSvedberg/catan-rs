@@ -86,35 +86,38 @@ impl Game {
 
     fn deal_cards(&mut self, roll: (u8, u8)) {
         let (d1, d2) = roll;
-        let mut found = 0;
         if d1 + d2 == 7 {
             return;
         }
 
+        let mut found = 0;
         for (_, f) in &self.board.faces {
-            if f.roll == d1 + d2 {
-                found += 1;
+            if f.roll != d1 + d2 {
+                continue;
+            }
 
-                for n in &f.nodes {
-                    let s = self.board.nodes.get(n).expect("face owns node not on board?!").settlement.as_ref();
-                    if s.is_none() {
-                        continue;
-                    }
+            for n in &f.nodes {
+                let Some(s) = self.board.nodes.get(n).expect("face owns node not on board?!").settlement.as_ref() else {
+                    continue;
+                };
 
-                    for p in &mut self.players {
-                        if p.color == s.unwrap().player {
-                            p.hand.push(f.resource_type.expect("Tried to push desert into player's hand?!"));
+                let Some(p) = self.players.iter_mut().find(|p| p.color == s.player) else {
+                    continue;
+                };
 
-                            if s.unwrap().settlement_type == SettlementType::City {
-                                p.hand.push(f.resource_type.expect("Tried to push desert into player's hand?!"));
-                            }
-                        }
-                    }
-                }
-                // If we have found 2 faces 
-                if found >= 2 {
-                    return;
-                }
+                let num = match s.settlement_type {
+                    SettlementType::Village => 1,
+                    SettlementType::City => 2,
+                };
+
+                let res = f.resource_type.expect("Tried to push desert into player's hand?!");
+                p.hand.extend(vec![res; num]);
+            }
+
+            found += 1;
+            // If we have found 2 faces, we know there are no more
+            if found >= 2 {
+                return;
             }
         }
     }
