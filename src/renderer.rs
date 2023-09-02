@@ -23,6 +23,7 @@ const VILLAGE_WIDTH: f32 = 15.0;
 const CITY_WIDTH: f32 = 15.0;
 
 const ROAD_WIDTH: f32 = 10.0;
+const BANDIT_RADIUS: f32 = 15.0;
 
 pub fn conf() -> Conf {
     Conf {
@@ -97,6 +98,11 @@ impl Renderer {
                              HEX_RADIUS-HEX_BORDER_WIDTH, 0.0, true, 
                              BEIGE, face_color);
     
+                if face.bandit {
+                    draw_circle(xx, yy-30.0, BANDIT_RADIUS, DARKGRAY);
+                    draw_circle_lines(xx, yy-30.0, BANDIT_RADIUS, 3.0, BLACK);
+                }
+
                 // Do not render dice box if we are a seven
                 if face.roll == 7 {
                     continue;

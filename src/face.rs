@@ -9,6 +9,7 @@ pub struct Face {
     pub resource_type: Option<Resource>,
     pub roll: u8,
     pub index: FaceIdx,
+    pub bandit: bool
 }
 
 impl Debug for Face {

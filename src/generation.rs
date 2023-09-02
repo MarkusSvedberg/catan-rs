@@ -127,13 +127,15 @@ fn generate_faces() -> FaceMap {
             let index: FaceIdx = (x, y);                
             
             let roll: u8;
+            let mut bandit = false;
             if resource_type.is_some() {
                 roll = values.pop().expect("Ran out of numbers?");
             } else {
                 roll = 7;
+                bandit = true;
             }
 
-            faces.insert(index, Face { resource_type, roll, index });
+            faces.insert(index, Face { resource_type, roll, index, bandit });
         }
     }
 
