@@ -1,8 +1,77 @@
 use std::{io::{self, Write}, collections::HashMap};
-use crate::Player;
+use strum::{EnumIter, IntoEnumIterator};
+
+use crate::{Player, board::{Board, SettlementType}};
+
+#[derive(Debug, EnumIter)]
+pub enum Action {
+    PlaceRoad,
+    PlaceVillage,
+    PlaceCity,
+    BuyCard,
+    PlayCard,
+    PlayerTrade,
+    BankTrade,
+    EndTurn,
+} 
+
+pub fn get_valid_action(player: &Player, board: &Board) -> Action {
+    loop {
+        let a = get_action(player);
+        match a {
+            Action::EndTurn => return a,
+            Action::PlaceVillage => return a,
+            Action::PlaceCity => {
+                for node in &player.settlements {
+                    let s = board.nodes.get(&node).expect("Player claimed illegal node?!").settlement.as_ref();
+                    if s.is_some_and(|st| st.settlement_type == SettlementType::Village) {
+                        return a;
+                    }
+                }
+                println!("Illegal action, no villages to upgrade!\n");
+            }  
+            _ => () // Do nothing and loop
+         }
+    }
+}
+
+pub fn get_action(player: &Player) -> Action {
+    loop {
+        let res = read_input_action(player);
+        if let Ok(a) = res {
+            return a;
+        }
+        println!("Unrecognized option, try again.");
+    }
+}
+
+fn read_input_action(player: &Player) -> Result<Action, InputError> {
+    let mut buffer = String::new();
+
+    println!("{:?}, enter your action: ", player.color);
+    for (i,a) in Action::iter().enumerate() {
+        println!("{}: {a:?}", i+1);
+    }
+
+    io::stdout().flush().map_err(InputError::Io)?;
+    io::stdin().read_line(&mut buffer).map_err(InputError::Io)?;
+
+
+    let num = buffer.trim().parse::<u8>().map_err(InputError::Parse)?;
+
+    for (i,a) in Action::iter().enumerate() {
+        if i+1 == num as usize {
+            return Ok(a);
+        }
+    }
+
+    Err(InputError::BadNum)
+
+}
 
 #[derive(Debug)]
 pub enum InputError {
+    BadNum,
     NumArgs,
     Io(io::Error),
     Parse(std::num::ParseIntError),
@@ -11,6 +80,7 @@ pub enum InputError {
 impl std::fmt::Display for InputError {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match *self {
+            InputError::BadNum => write!(f, "Unrecognized option entered"),
             InputError::NumArgs => write!(f, "Wrong number of arguments"),
             InputError::Io(ref err) => write!(f, "IO error: {}", err),
             InputError::Parse(ref err) => write!(f, "Parse error: {}", err),
@@ -21,6 +91,7 @@ impl std::fmt::Display for InputError {
 impl std::error::Error for InputError {
     fn cause(&self) -> Option<&dyn std::error::Error> {
         match *self {
+            InputError::BadNum => None,
             InputError::NumArgs => None,
             InputError::Io(ref err) => Some(err),
             InputError::Parse(ref err) => Some(err),
@@ -28,30 +99,30 @@ impl std::error::Error for InputError {
     }
 }
 
-pub fn get_valid_input<'a, T>(player: &Player, msg: &str, map: &'a mut HashMap<(u8, u8), T>) -> &'a mut T{
-    let mut pos = get_position_from_user(player, msg);
-    let mut res = map.get(&pos);
-    while res.is_none() {
+pub fn get_valid_input_pos<'a, T>(player: &Player, msg: &str, map: &'a mut HashMap<(u8, u8), T>) -> &'a mut T{
+    loop {
+        let pos = get_input_pos(player, msg);
+        let res = map.get(&pos);
+        if res.is_some() {
+            return map.get_mut(&pos).unwrap();
+        }
         println!("Illegal input, try again");
-        pos = get_position_from_user(player, msg);
-        res = map.get(&pos);
-    }
 
-    map.get_mut(&pos).unwrap()
+    }
 }
 
-fn get_position_from_user(player: &Player, msg: &str) -> (u8, u8) {
-    let mut res = get_input_from_user(player, msg);
-    while res.is_err() {
+fn get_input_pos(player: &Player, msg: &str) -> (u8, u8) {
+    loop {
+        let res = read_input_pos(player, msg);
+        if let Ok(pos) = res {
+            return pos
+        }
         println!("Malformed input, try again.");
-        res = get_input_from_user(player, msg);
     }
-
-    res.unwrap()
 }
 
 
-fn get_input_from_user(player: &Player, msg: &str) -> Result<(u8,u8), InputError> {
+fn read_input_pos(player: &Player, msg: &str) -> Result<(u8,u8), InputError> {
     let mut buffer = String::new();
 
     print!("{:?}, {msg} as x,y: ", player.color);

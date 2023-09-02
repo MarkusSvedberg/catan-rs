@@ -11,15 +11,17 @@ pub enum IllegalPlacementError {
 }
 
 pub fn place_village(player: &mut Player, board: &mut Board) {
-    let mut res = try_place_village(player, board);
-    while res.is_err() {
+    loop {
+        let res = try_place_village(player, board);
+        if res.is_ok() {
+            return;
+        }
         println!("Invalid Placement: {:?}, try again", res.err().unwrap());
-        res = try_place_village(player, board);
     }
 }
 
 fn try_place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let node = input::get_valid_input(p, "Enter village location", &mut board.nodes);
+    let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes);
     if node.settlement.is_none() {
         node.settlement = Some( Settlement { settlement_type: SettlementType::Village, index: node.index, player: p.color } );
 
@@ -31,15 +33,17 @@ fn try_place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPla
 }
 
 pub fn place_city(player: &mut Player, board: &mut Board) {
-    let mut res = try_place_city(player, board);
-    while res.is_err() {
+    loop {
+        let res = try_place_city(player, board);
+        if res.is_ok() {
+            return;
+        }
         println!("Invalid Placement: {:?}, try again", res.err().unwrap());
-        res = try_place_city(player, board);
     }
 }
 
 fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let node = input::get_valid_input(p, "Enter city location", &mut board.nodes);
+    let node = input::get_valid_input_pos(p, "Enter city location", &mut board.nodes);
 
     if let Some(s) = &mut node.settlement {
         if s.settlement_type == SettlementType::City {

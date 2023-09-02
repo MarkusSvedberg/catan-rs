@@ -15,8 +15,10 @@ mod board;
 use board::{Board, Resource, Settlement, SettlementType};
 
 mod input;
+use input::Action;
+
 mod placement;
-use placement::{place_city, place_village, IllegalPlacementError};
+use placement::{place_city, place_village};
 
 #[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq)]
 pub enum PlayerColor {
@@ -70,13 +72,22 @@ fn main() {
 
     'gameloop: loop {
         for p in &mut players {
-            place_village(p, &mut board);
-            place_city(p, &mut board);
+            loop {
+                let a = input::get_valid_action(p, &mut board);
 
+                match a {
+                    Action::PlaceVillage => place_village(p, &mut board),
+                    Action::PlaceCity    => place_city(p, &mut board),
+                    Action::EndTurn      => break,
+                    _ => unimplemented!()
+                }
+            }
+            
 
             scores[p.id] = calc_player_score(p, &board);
 
             node::print_nodes(&board.nodes);
+            println!();
 
             if scores[p.id] >= 10 {
                 println!("{:?} won!", p.color);
