@@ -1,6 +1,7 @@
+use crate::input;
+
 use crate::game::Player;
 use crate::board::{Settlement, SettlementType, Board};
-use crate::input;
 
 #[derive(Debug)]
 pub enum IllegalPlacementError {

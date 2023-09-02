@@ -1,6 +1,7 @@
 use std::{collections::HashMap, fmt::Debug};
 
-use crate::{NodeIdx, game::PlayerColor};
+use crate::game::PlayerColor;
+use crate::node::NodeIdx;
 
 pub type EdgeIdx = (NodeIdx, NodeIdx);
 pub type EdgeMap = HashMap<EdgeIdx, Edge>;

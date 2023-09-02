@@ -2,7 +2,8 @@ use std::collections::HashMap;
 
 use macroquad::prelude::*;
 
-use crate::{board::{Board, Resource, SettlementType}, face::Face};
+use crate::board::{Board, Resource, SettlementType};
+use crate::face::Face;
 use crate::game::PlayerColor;
 
 const SQ3: f32 = 1.73205080757;

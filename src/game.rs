@@ -1,17 +1,13 @@
 
 use strum::EnumIter;
 
-use crate::generation;
-use crate::input;
-use crate::placement;
+use crate::{generation, input, placement};
 
-use crate::Board;
-use crate::Resource;
-use crate::EdgeIdx;
-use crate::NodeIdx;
-use crate::Renderer;
-use crate::Action;
-use crate::SettlementType;
+use crate::board::{Board, Resource, SettlementType};
+use crate::edge::EdgeIdx;
+use crate::node::NodeIdx;
+use crate::renderer::Renderer;
+use crate::input::Action;
 
 #[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq)]
 pub enum PlayerColor {
