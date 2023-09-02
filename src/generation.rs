@@ -3,7 +3,7 @@ use std::collections::{HashMap, HashSet};
 use crate::face::{FaceIdx, Face, FaceMap};
 use crate::node::{NodeIdx, Node, NodeMap};
 use crate::edge::{EdgeIdx, Edge, EdgeMap};
-use crate::{Resource, HarborResource, Board};
+use crate::board::{Resource, HarborResource, Board};
 
 const HARBOR_LOCATIONS: [EdgeIdx; 9] = [((0,  0), (1,  0)),
                                         ((3,  1), (4,  1)),
@@ -141,11 +141,11 @@ fn generate_faces() -> FaceMap {
 
 fn random_harbors() -> Vec<HarborResource> {
     let mut harbors = vec![HarborResource::Wildcard; 4];
-    harbors.push(HarborResource::Resource(crate::Resource::Wood));
-    harbors.push(HarborResource::Resource(crate::Resource::Brick));
-    harbors.push(HarborResource::Resource(crate::Resource::Sheep));
-    harbors.push(HarborResource::Resource(crate::Resource::Ore));
-    harbors.push(HarborResource::Resource(crate::Resource::Wheat));
+    harbors.push(HarborResource::Resource(Resource::Wood));
+    harbors.push(HarborResource::Resource(Resource::Brick));
+    harbors.push(HarborResource::Resource(Resource::Sheep));
+    harbors.push(HarborResource::Resource(Resource::Ore));
+    harbors.push(HarborResource::Resource(Resource::Wheat));
 
     use rand::seq::SliceRandom;
     harbors.shuffle(&mut rand::thread_rng());

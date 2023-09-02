@@ -1,8 +1,8 @@
 use std::collections::HashSet;
 use std::{collections::HashMap, fmt::Debug};
 
-use crate::Settlement;
-use crate::HarborResource;
+use crate::board::Settlement;
+use crate::board::HarborResource;
 
 pub type NodeIdx = (u8, u8);
 pub type NodeMap = HashMap<NodeIdx, Node>;

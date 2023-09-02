@@ -1,6 +1,6 @@
 use std::{collections::HashMap, fmt::Debug};
 
-use crate::Resource;
+use crate::board::Resource;
 
 pub type FaceIdx = (u8, u8);
 pub type FaceMap = HashMap<FaceIdx, Face>;
