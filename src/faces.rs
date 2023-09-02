@@ -21,9 +21,9 @@ impl Debug for Face {
     }
 }
 
-pub fn generate_tiles() -> HashMap<FaceIdx, Face> {
+pub fn generate_faces() -> HashMap<FaceIdx, Face> {
     let mut faces: HashMap<FaceIdx, Face> = HashMap::new();
-    let mut tiles = random_tiles();
+    let mut tiles = random_faces();
     let mut values = dice_values();
 
     let xs = [3, 4, 5, 4, 3];
@@ -46,11 +46,11 @@ pub fn generate_tiles() -> HashMap<FaceIdx, Face> {
     faces
 }
 
-pub fn print_tiles(faces: &mut HashMap<FaceIdx, Face>) {
-    for_each_tile(faces, |f: &Face| println!("{f:?}"));
+pub fn print_faces(faces: &mut HashMap<FaceIdx, Face>) {
+    for_each_face(faces, |f: &Face| println!("{f:?}"));
 }
 
-pub fn for_each_tile(faces: &mut HashMap<FaceIdx, Face>, func: impl Fn(&Face) -> ()) -> () {
+pub fn for_each_face(faces: &mut HashMap<FaceIdx, Face>, func: impl Fn(&Face) -> ()) -> () {
     let xs = [3, 4, 5, 4, 3];
     for y in 0..5u8 {
         for x in 0u8..xs[y as usize] {
@@ -59,24 +59,24 @@ pub fn for_each_tile(faces: &mut HashMap<FaceIdx, Face>, func: impl Fn(&Face) ->
     }
 }
 
-fn random_tiles() -> Vec<Option<Resource>> {
+fn random_faces() -> Vec<Option<Resource>> {
     let woods = vec![Some(Resource::Wood); 4];
     let bricks = vec![Some(Resource::Brick); 3];
     let sheep = vec![Some(Resource::Sheep); 4];
     let ores = vec![Some(Resource::Ore); 3];
     let wheats = vec![Some(Resource::Wheat); 4];
     
-    let mut tiles = vec![None];
-    tiles.extend(woods);
-    tiles.extend(bricks);
-    tiles.extend(sheep);
-    tiles.extend(ores);
-    tiles.extend(wheats);
+    let mut faces = vec![None];
+    faces.extend(woods);
+    faces.extend(bricks);
+    faces.extend(sheep);
+    faces.extend(ores);
+    faces.extend(wheats);
     
     use rand::seq::SliceRandom;
-    tiles.shuffle(&mut rand::thread_rng());
+    faces.shuffle(&mut rand::thread_rng());
 
-    tiles
+    faces
 }
 
 fn dice_values() -> Vec<u8> {

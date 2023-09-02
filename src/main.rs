@@ -34,11 +34,11 @@ pub enum Settlement {
 }
 
 fn main() {
-    let mut faces: HashMap<FaceIdx, Face> = faces::generate_tiles();
+    let mut faces: HashMap<FaceIdx, Face> = faces::generate_faces();
     let mut nodes: HashMap<NodeIdx, Node> = nodes::generate_nodes();
     let mut edges: HashMap<EdgeIdx, Edge> = edges::generate_edges();
 
-    faces::print_tiles(&mut faces);
+    faces::print_faces(&mut faces);
     nodes::print_nodes(&mut nodes);
     edges::print_edges(&mut edges);
 
