@@ -15,6 +15,8 @@ mod board;
 use board::{Board, Resource, Settlement, SettlementType};
 
 mod input;
+mod placement;
+use placement::{place_city, place_village, IllegalPlacementError};
 
 #[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq)]
 pub enum PlayerColor {
@@ -50,45 +52,6 @@ fn calc_player_score(p: &Player, board: &Board) -> u8 {
     sum
 }
 
-#[derive(Debug)]
-enum IllegalPlacementError {
-    Occupied,
-    NotOwner,
-    AlreadyCity,
-    NoSettlement,
-}
-
-fn place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let node = input::get_valid_input(p, "Enter village location", &mut board.nodes);
-    if node.settlement.is_none() {
-        node.settlement = Some( Settlement { settlement_type: SettlementType::Village, index: node.index, player: p.color } );
-
-        p.settlements.push(node.index);
-        Ok(())
-    } else {
-        Err(IllegalPlacementError::Occupied)
-    }
-}
-
-fn place_city(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let node = input::get_valid_input(p, "Enter city location", &mut board.nodes);
-
-    if let Some(s) = &mut node.settlement {
-        if s.settlement_type == SettlementType::City {
-            return Err(IllegalPlacementError::AlreadyCity)
-        }
-
-        if s.player != p.color {
-            return Err(IllegalPlacementError::NotOwner)
-        }
-
-        s.settlement_type = SettlementType::City;  
-        Ok(())          
-    } else {
-        return Err(IllegalPlacementError::NoSettlement)
-    }
-}
-
 const NUM_PLAYERS: usize = 4;
 
 fn main() {
@@ -107,17 +70,9 @@ fn main() {
 
     'gameloop: loop {
         for p in &mut players {
-            let mut res = place_village(p, &mut board);
-            while res.is_err() {
-                println!("Invalid Placement: {:?}, try again", res.err().unwrap());
-                res = place_village(p, &mut board);
-            }
+            place_village(p, &mut board);
+            place_city(p, &mut board);
 
-            let mut res: Result<(), IllegalPlacementError> = place_city(p, &mut board);
-            while res.is_err() {
-                println!("Invalid Placement: {:?}, try again", res.err().unwrap());
-                res = place_city(p, &mut board);
-            }
 
             scores[p.id] = calc_player_score(p, &board);
 
