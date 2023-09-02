@@ -30,7 +30,7 @@ pub fn get_valid_action(player: &Player, board: &Board) -> Action {
                 }
                 println!("Illegal action, no villages to upgrade!\n");
             }  
-            _ => () // Do nothing and loop
+            _ => unimplemented!() // Do nothing and loop
          }
     }
 }
