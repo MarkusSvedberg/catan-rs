@@ -1,14 +1,15 @@
 use std::{collections::HashMap, fmt::Debug};
 
 mod faces;
-use faces::{FaceIdx, Face};
+use faces::{FaceIdx, Face, FaceMap};
 
 mod nodes;
-use nodes::{NodeIdx, Node};
+use nodes::{NodeIdx, Node, NodeMap};
 
 mod edges;
-use edges::{EdgeIdx, Edge};
+use edges::{EdgeIdx, Edge, EdgeMap};
 
+mod generation;
 
 #[derive(Debug, Clone, Copy)]
 pub enum Resource {
@@ -17,6 +18,12 @@ pub enum Resource {
     Sheep,
     Ore,
     Wheat
+}
+
+#[derive(Clone, Copy)]
+pub enum HarborResource {
+    Resource(crate::Resource),
+    Wildcard,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -33,13 +40,17 @@ pub enum Settlement {
     City(Player)
 }
 
-fn main() {
-    let mut faces: HashMap<FaceIdx, Face> = faces::generate_faces();
-    let mut nodes: HashMap<NodeIdx, Node> = nodes::generate_nodes();
-    let mut edges: HashMap<EdgeIdx, Edge> = edges::generate_edges();
+pub struct Board {
+    faces: FaceMap,
+    nodes: NodeMap, 
+    edges: EdgeMap,
+}
 
-    faces::print_faces(&mut faces);
-    nodes::print_nodes(&mut nodes);
-    edges::print_edges(&mut edges);
+fn main() {
+    let mut board = generation::generate_board();
+
+    faces::print_faces(&mut board.faces);
+    nodes::print_nodes(&mut board.nodes);
+    edges::print_edges(&mut board.edges);
 
 }
