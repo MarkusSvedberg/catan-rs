@@ -39,7 +39,7 @@ pub struct Game {
 }
 
 impl Game {
-    pub fn new() -> Self {
+    pub async fn new() -> Self {
         let players = generation::generate_players(NUM_PLAYERS);
         let scores = [0u8; NUM_PLAYERS];
         
@@ -47,7 +47,10 @@ impl Game {
         board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(players[0].color);
         board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(players[0].color);
     
-        let renderer = Renderer::new(&mut board);
+        let mut renderer = Renderer::new(&mut board);
+
+        renderer.initialize_font().await;
+        renderer.render(&board).await;
 
         Self { board, players, scores, renderer }
     }
