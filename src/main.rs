@@ -72,6 +72,9 @@ async fn main() {
         players.push( Player { id, color, hand: vec![], roads: vec![], settlements: vec![] } );
     }
     
+    board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(players[0].color);
+    board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(players[0].color);
+
     renderer::render(&board).await;
 
     let mut turn: u8 = 1;
