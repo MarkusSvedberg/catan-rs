@@ -30,7 +30,7 @@ pub fn for_each_face(faces: &HashMap<FaceIdx, Face>, func: impl Fn(&Face) -> ())
     let xs = [3, 4, 5, 4, 3];
     for y in 0..5u8 {
         for x in 0u8..xs[y as usize] {
-            func(faces.get(&(x,y)).expect("for_each_tile:could not find tile at idx"));
+            func(faces.get(&(x,y)).expect("for_each_face:could not find face at idx"));
         }
     }
 }
