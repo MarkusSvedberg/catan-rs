@@ -44,7 +44,7 @@ pub fn generate_board() -> Board {
     }
 
 
-    Board { faces, nodes, edges }
+    Board { faces, nodes, edges, roll: (6, 6) }
 
 }
 

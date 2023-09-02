@@ -1,4 +1,5 @@
 
+use rand::Rng;
 use strum::EnumIter;
 
 use crate::{generation, input, placement};
@@ -53,12 +54,20 @@ impl Game {
     }
 
     pub async fn turn(&mut self) -> bool{
-        for p in &mut self.players {
+        for id in 0..NUM_PLAYERS {
             loop {
-                let a = take_action(p, &mut self.board);
+                // TODO: pre-roll action
+                let d1 = rand::thread_rng().gen_range(1u8..7);
+                let d2 = rand::thread_rng().gen_range(1u8..7);
+                let roll = (d1, d2);
+
+                self.board.roll = roll;
+                self.renderer.render(&mut self.board).await;
+
+                let a = take_action(&mut self.players[id], &mut self.board);
     
-                if check_win(p, &mut self.scores, &self.board) {
-                    println!("{:?} won!", p.color);
+                if check_win(&mut self.players[id], &mut self.scores, &self.board) {
+                    println!("{:?} won!", self.players[id].color);
                     return true;
                 }
                 

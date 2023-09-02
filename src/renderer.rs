@@ -25,6 +25,10 @@ const CITY_WIDTH: f32 = 15.0;
 const ROAD_WIDTH: f32 = 10.0;
 const BANDIT_RADIUS: f32 = 15.0;
 
+const DICE_LOCATION_X: f32 = 50.0;
+const DICE_LOCATION_Y: f32 = SCREEN_HEIGHT as f32 - 100.0;
+const DICE_WIDTH: f32 = 60.0;
+
 pub fn conf() -> Conf {
     Conf {
         window_title: "Catan".to_owned(),
@@ -179,6 +183,25 @@ impl Renderer {
             }
         } // end settlement rendering
     
+        // draw dice 
+        draw_rectangle(DICE_LOCATION_X, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, WHITE);
+        draw_rectangle_lines(DICE_LOCATION_X, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, 2.0, BLACK);
+        draw_rectangle(DICE_LOCATION_X + DICE_WIDTH + 20.0, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, WHITE);
+        draw_rectangle_lines(DICE_LOCATION_X + DICE_WIDTH + 20.0, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, 2.0, BLACK);
+        
+        let (d1, d2) = board.roll;
+        
+        // write roll numbers TODO: replace with dots
+        let text_params = TextParams { color: BLACK, font_size: 36, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
+        let text = &d1.to_string();
+        let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
+        draw_text_ex(text, DICE_LOCATION_X+DICE_WIDTH/2.0-center.x, DICE_LOCATION_Y+DICE_WIDTH/2.0-center.y+5.0, text_params);
+
+        let text_params = TextParams { color: BLACK, font_size: 36, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
+        let text = &d2.to_string();
+        let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
+        draw_text_ex(text, DICE_LOCATION_X+DICE_WIDTH*1.5-center.x+20.0, DICE_LOCATION_Y+DICE_WIDTH/2.0-center.y+5.0, text_params);
+
         next_frame().await;
     }   
 }

@@ -37,6 +37,7 @@ pub struct Board {
     pub faces: FaceMap,
     pub nodes: NodeMap, 
     pub edges: EdgeMap,
+    pub roll: (u8, u8),
 }
 
 impl Debug for Board {
