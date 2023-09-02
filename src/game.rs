@@ -1,0 +1,111 @@
+
+use strum::EnumIter;
+
+use crate::generation;
+use crate::input;
+use crate::placement;
+
+use crate::Board;
+use crate::Resource;
+use crate::EdgeIdx;
+use crate::NodeIdx;
+use crate::Renderer;
+use crate::Action;
+use crate::SettlementType;
+
+#[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq)]
+pub enum PlayerColor {
+    Red,
+    Blue,
+    Orange,
+    Black,
+    White, 
+    Green,
+}
+
+#[derive(Debug)]
+pub struct Player {
+    pub id: usize,
+
+    pub color: PlayerColor,
+    pub hand: Vec<Resource>,
+    pub roads: Vec<EdgeIdx>,
+    pub settlements: Vec<NodeIdx>,
+}
+
+const NUM_PLAYERS: usize = 4;
+
+pub struct Game {
+    pub board: Board,
+    pub players: Vec<Player>,
+    pub scores: [u8; NUM_PLAYERS],
+    pub renderer: Renderer,
+}
+
+impl Game {
+    pub fn new() -> Self {
+        let players = generation::generate_players(NUM_PLAYERS);
+        let scores = [0u8; NUM_PLAYERS];
+        
+        let mut board = generation::generate_board();
+        board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(players[0].color);
+        board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(players[0].color);
+    
+        let renderer = Renderer::new(&mut board);
+
+        Self { board, players, scores, renderer }
+    }
+
+    pub async fn turn(&mut self) -> bool{
+        for p in &mut self.players {
+            loop {
+                let a = take_action(p, &mut self.board);
+    
+                if check_win(p, &mut self.scores, &self.board) {
+                    println!("{:?} won!", p.color);
+                    return true;
+                }
+                
+                self.renderer.render(&mut self.board).await;
+    
+                if a  == Action::EndTurn {
+                    break;
+                }
+            }                
+            println!()
+        }
+        return false;
+    }
+}
+
+fn check_win(p: &mut Player, scores: &mut [u8; NUM_PLAYERS], board: &Board) -> bool {
+    scores[p.id] = calc_player_score(p, &board);
+    if scores[p.id] >= 10 { true } else { false }
+}
+
+fn take_action(p: &mut Player, board: &mut Board) -> Action {
+    let a = input::get_valid_action(p, board);
+
+    match a {
+        Action::PlaceVillage => placement::place_village(p, board),
+        Action::PlaceCity    => placement::place_city(p, board),
+        Action::EndTurn      => (),
+        _ => unimplemented!()
+    }
+
+    return a;
+}
+
+fn calc_player_score(p: &Player, board: &Board) -> u8 {
+    let mut sum = 0;
+
+    for pos in &p.settlements {
+        let s = board.nodes.get(pos).expect("tried to get settlement outside of board?!")
+                                                 .settlement.as_ref().expect("player claims ownership of unowned settlement");
+        match s.settlement_type {
+            SettlementType::Village => sum += 1,
+            SettlementType::City => sum += 2,
+        }
+    }
+    sum
+}

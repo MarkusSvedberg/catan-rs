@@ -1,5 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
+use strum::IntoEnumIterator;
+use crate::game::{Player, PlayerColor};
 use crate::face::{FaceIdx, Face, FaceMap};
 use crate::node::{NodeIdx, Node, NodeMap};
 use crate::edge::{EdgeIdx, Edge, EdgeMap};
@@ -138,6 +140,18 @@ fn generate_faces() -> FaceMap {
     faces
 }
 
+pub fn generate_players(num_players: usize) -> Vec<Player> {
+    let mut colors = random_colors();
+    let mut players = vec![];
+    for id in 0..num_players {
+        let color = colors.pop().expect("Not enough colors for new player?");
+
+        players.push( Player { id, color, hand: vec![], roads: vec![], settlements: vec![] } );
+    }
+
+    players
+}
+
 fn random_harbors() -> Vec<HarborResource> {
     let mut harbors = vec![HarborResource::Wildcard; 4];
     harbors.push(HarborResource::Resource(Resource::Wood));
@@ -191,4 +205,11 @@ fn dice_values() -> Vec<u8> {
     values.shuffle(&mut rand::thread_rng());
 
     values
+}
+
+fn random_colors() -> Vec<PlayerColor> {
+    let mut colors: Vec<_> = PlayerColor::iter().collect();
+    use rand::seq::SliceRandom;
+    colors.shuffle(&mut rand::thread_rng());
+    colors
 }

@@ -1,9 +1,10 @@
 use std::{io::{self, Write}, collections::HashMap};
 use strum::{EnumIter, IntoEnumIterator};
 
-use crate::{Player, board::{Board, SettlementType}};
+use crate::board::{Board, SettlementType};
+use crate::game::Player;
 
-#[derive(Debug, EnumIter)]
+#[derive(Debug, EnumIter, PartialEq, Eq)]
 pub enum Action {
     PlaceRoad,
     PlaceVillage,

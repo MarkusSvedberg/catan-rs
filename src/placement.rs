@@ -1,4 +1,4 @@
-use crate::Player;
+use crate::game::Player;
 use crate::board::{Settlement, SettlementType, Board};
 use crate::input;
 

@@ -1,6 +1,6 @@
 use std::fmt::Debug;
 
-use crate::PlayerColor;
+use crate::game::PlayerColor;
 use crate::face::{FaceMap, print_faces};
 use crate::node::{NodeMap, print_nodes, NodeIdx};
 use crate::edge::{EdgeMap, print_edges};
