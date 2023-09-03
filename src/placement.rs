@@ -12,6 +12,7 @@ pub enum IllegalPlacementError {
     AlreadyCity,
     NoSettlement,
     InvalidEdge,
+    TooClose,
 }
 
 pub fn place_road(player: &mut Player, board: &mut Board) {
@@ -91,6 +92,12 @@ fn try_place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPla
 
     if !owns_something {
         return Err(IllegalPlacementError::NotOwner)
+    }
+
+    for other in &board.nodes.get(&node).unwrap().neighbours {
+        if board.nodes.get(other).unwrap().settlement.is_some() {
+            return Err(IllegalPlacementError::TooClose)
+        }
     }
 
     let node = board.nodes.get_mut(&node).unwrap();
