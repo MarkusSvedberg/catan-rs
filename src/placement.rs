@@ -9,6 +9,43 @@ pub enum IllegalPlacementError {
     NotOwner,
     AlreadyCity,
     NoSettlement,
+    InvalidEdge,
+}
+
+pub fn place_road(player: &mut Player, board: &mut Board) {
+    loop {
+        let res = try_place_road(player, board);
+        if res.is_ok() {
+            return;
+        }
+        println!("Invalid Placement: {:?}, try again", res.err().unwrap());
+    }
+}
+
+fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
+    let n1 = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes).index;
+    let n2 = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes).index;
+
+    let edge = {
+        let e1 =  board.edges.get_mut(&(n1, n2));
+        if e1.is_some(){
+            e1.unwrap()
+        } else {
+            let e2 = board.edges.get_mut(&(n2, n1));
+            if e2.is_some() {
+                e2.unwrap()
+            } else {
+                return Err(IllegalPlacementError::InvalidEdge);
+            }
+        }
+    };
+    
+    if edge.road.is_none() {
+        edge.road = Some ( p.color );
+        Ok(())
+    } else {
+        Err(IllegalPlacementError::Occupied)
+    }
 }
 
 pub fn place_village(player: &mut Player, board: &mut Board) {

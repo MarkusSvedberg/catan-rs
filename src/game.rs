@@ -138,6 +138,7 @@ fn take_action(p: &mut Player, board: &mut Board) -> Action {
     match a {
         Action::PlaceVillage => placement::place_village(p, board),
         Action::PlaceCity    => placement::place_city(p, board),
+        Action::PlaceRoad    => placement::place_road(p, board),
         Action::EndTurn      => (),
         _ => unimplemented!()
     }

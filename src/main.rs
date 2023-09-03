@@ -21,7 +21,7 @@ async fn main() {
         game.players[0].hand[r as usize] += 3;
     }
 
-    
+    edge::print_edges(&game.board.edges);
 
     game.render().await;
 

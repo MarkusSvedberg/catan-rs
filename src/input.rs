@@ -23,12 +23,12 @@ pub fn get_valid_action(player: &mut Player, board: &Board) -> Action {
             Action::EndTurn => return a,
             Action::PlaceVillage => {
                 let req = [1, 1, 1, 0, 1];
-                if check_materials(player, &req) {
-                    remove_materials(player, &req);
-
-                    return a;
+                if !check_materials(player, &req) {
+                    continue;
                 }
-                println!()
+
+                remove_materials(player, &req);
+                return a;
             },
             Action::PlaceCity => {
                 let req = [0, 0, 0, 3, 2];
@@ -46,7 +46,16 @@ pub fn get_valid_action(player: &mut Player, board: &Board) -> Action {
                     return a;
                 }
                 println!("Illegal action, no villages to upgrade!\n");
-            }  
+            }
+            Action::PlaceRoad => {
+                let req = [1, 1, 0, 0, 0];
+                if !check_materials(&player, &req) {
+                    continue;
+                }
+                remove_materials(player, &req);
+                return a;
+            }
+
             _ => unimplemented!() // Do nothing and loop
          }
     }
