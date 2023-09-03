@@ -86,7 +86,7 @@ impl Game {
             
             loop {
 
-                let a = take_action(id, self);
+                let a = take_action(id, self).await;
     
                 if check_win(&mut self.players[id], &mut self.scores, &self.board) {
                     println!("{:?} won!", self.players[id].color);
@@ -95,7 +95,7 @@ impl Game {
                 
                 self.render().await;
     
-                if a  == Action::EndTurn {
+                if a == Action::EndTurn {
                     break;
                 }
             }                
@@ -161,18 +161,22 @@ fn check_win(p: &mut Player, scores: &mut [u8; NUM_PLAYERS], board: &Board) -> b
     if scores[p.id] >= 10 { true } else { false }
 }
 
-fn take_action(player_id: usize, game: &mut Game) -> Action {
-    let a = input::get_valid_action(player_id, game);
+async fn take_action(player_id: usize, game: &mut Game) -> Action {
+    let (a, card) = input::get_valid_action(player_id, game);
 
     match a {
-        Action::PlaceVillage => placement::place_village(player_id, game),
+        Action::PlaceVillage => { placement::place_village(player_id, game); },
         Action::PlaceCity    => placement::place_city(player_id, game),
         Action::PlaceRoad    => placement::place_road(player_id, game),
         Action::BuyCard      => draw_card(player_id, game),
         Action::PlayCard     => {
-            let card = Card::Knight;
+            if card == None {
+                return a;
+            }
+
+            let card = card.unwrap();
             println!("Playing {card:?}!");
-            play_card(player_id, card, game);
+            play_card(player_id, card, game).await;
             let idx = game.players[player_id].cards.iter().position(|c| *c == card).unwrap();
             game.players[player_id].cards.remove(idx);
         }
@@ -183,7 +187,7 @@ fn take_action(player_id: usize, game: &mut Game) -> Action {
     return a;
 }
 
-fn play_card(player_id: usize, card: Card, game: &mut Game) {
+async fn play_card(player_id: usize, card: Card, game: &mut Game) {
     match card {
         Card::Knight => { 
             let index: FaceIdx = input::play_knight(player_id, game);
@@ -225,7 +229,9 @@ fn play_card(player_id: usize, card: Card, game: &mut Game) {
         }
         Card::RoadBuiling => {
             placement::place_road(player_id, game);
+            game.render().await;
             placement::place_road(player_id, game);
+            game.render().await;
         }
         Card::Monopoly => {
             let res = input::select_resource(&mut Resource::iter().collect(), 1, &game.players[player_id]);

@@ -3,9 +3,10 @@ use crate::input;
 
 use crate::game::{Player, Game};
 use crate::board::{Settlement, SettlementType, Board};
+use crate::node::NodeIdx;
 
 #[derive(Debug)]
-pub enum IllegalPlacementError {
+pub enum PlacementError {
     Occupied,
     NotOwner,
     AlreadyCity,
@@ -17,12 +18,12 @@ pub enum IllegalPlacementError {
 
 pub fn place_road(player_id: usize, game: &mut Game) {
     loop {
-        let res = try_place_road(&mut game.players[player_id], &mut game.board);
+        let res = try_place_road(&mut game.players[player_id], &mut game.board, None);
         if res.is_ok() {
             return;
         }
         match res {
-            Err(IllegalPlacementError::Quit) => return,
+            Err(PlacementError::Quit) => return,
             _ => (),
         }
 
@@ -30,23 +31,45 @@ pub fn place_road(player_id: usize, game: &mut Game) {
     }
 }
 
-fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let n1 = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes);
-    match n1 {
-        None => return Err(IllegalPlacementError::Quit),
-        _ => (),
+pub fn place_road_initial(player_id: usize, game: &mut Game, idx: NodeIdx) {
+    loop {
+        let res = try_place_road(&mut game.players[player_id], &mut game.board, Some(idx));
+        if res.is_ok() {
+            return;
+        }
+        match res {
+            Err(PlacementError::Quit) => return,
+            _ => (),
+        }
+
+        println!("Invalid Placement: {:?}, try again", res.err().unwrap());
     }
-    let n1 = n1.unwrap().index;
+}
+
+fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -> Result<(), PlacementError>{
+    let n1 = {
+        if initial.is_some() {
+            initial.unwrap()
+
+        } else {
+            let node = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes);
+            match node {
+                None => return Err(PlacementError::Quit),
+                _ => (),
+            }
+            node.unwrap().index
+        }
+    };
 
     let n2 = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes);
     match n2 {
-        None => return Err(IllegalPlacementError::Quit),
+        None => return Err(PlacementError::Quit),
         _ => (),
     }
     let n2 = n2.unwrap().index;
 
     let Some(edge) = board.get_edge(n1, n2) else {
-        return Err(IllegalPlacementError::InvalidEdge);
+        return Err(PlacementError::InvalidEdge);
     };
 
     let mut owns_something = false;
@@ -70,7 +93,7 @@ fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacem
         }
     }
     if !owns_something {
-        return Err(IllegalPlacementError::NotOwner)
+        return Err(PlacementError::NotOwner)
     }
     
     let edge = board.edges.get_mut(&edge).unwrap();
@@ -78,33 +101,31 @@ fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacem
         edge.road = Some ( p.color );
         Ok(())
     } else {
-        Err(IllegalPlacementError::Occupied)
+        Err(PlacementError::Occupied)
     }
 }
 
-pub fn place_village_initial(player: &mut Player, board: &mut Board) {
+pub fn place_village_initial(player: &mut Player, board: &mut Board) -> NodeIdx {
     loop {
         let res = try_place_village(player, board, true);
         if res.is_ok() {
-            return;
+            return res.unwrap();
         }
         match res {
-            Err(IllegalPlacementError::Quit) => return,
-            _ => (),
+            Err(PlacementError::Quit) => println!("You have to place your initial villages"),
+            _ =>  println!("Invalid Placement: {:?}, try again", res.err().unwrap()),
         }
-
-        println!("Invalid Placement: {:?}, try again", res.err().unwrap());
     }
 }
 
-pub fn place_village(player_id: usize, game: &mut Game) {
+pub fn place_village(player_id: usize, game: &mut Game) -> NodeIdx {
     loop {
         let res = try_place_village(&mut game.players[player_id], &mut game.board, false);
         if res.is_ok() {
-            return;
+            return res.unwrap();
         }
         match res {
-            Err(IllegalPlacementError::Quit) => return,
+            Err(PlacementError::Quit) => return (0,0),
             _ => (),
         }
 
@@ -112,10 +133,10 @@ pub fn place_village(player_id: usize, game: &mut Game) {
     }
 }
 
-fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result<(), IllegalPlacementError>{
+fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result<NodeIdx, PlacementError>{
     let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes);
     match node {
-        None => return Err(IllegalPlacementError::Quit),
+        None => return Err(PlacementError::Quit),
         _ => (),
     }
     let node = node.unwrap().index;
@@ -132,12 +153,12 @@ fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result
     }
 
     if !owns_something && !initial {
-        return Err(IllegalPlacementError::NotOwner)
+        return Err(PlacementError::NotOwner)
     }
 
     for other in &board.nodes.get(&node).unwrap().neighbours {
         if board.nodes.get(other).unwrap().settlement.is_some() {
-            return Err(IllegalPlacementError::TooClose)
+            return Err(PlacementError::TooClose)
         }
     }
 
@@ -146,9 +167,9 @@ fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result
         node.settlement = Some( Settlement { settlement_type: SettlementType::Village, index: node.index, player: p.color } );
 
         p.settlements.push(node.index);
-        Ok(())
+        Ok(node.index)
     } else {
-        Err(IllegalPlacementError::Occupied)
+        Err(PlacementError::Occupied)
     }
 }
 
@@ -159,7 +180,7 @@ pub fn place_city(player_id: usize, game: &mut Game) {
             return;
         }
         match res {
-            Err(IllegalPlacementError::Quit) => return,
+            Err(PlacementError::Quit) => return,
             _ => (),
         }
 
@@ -167,26 +188,27 @@ pub fn place_city(player_id: usize, game: &mut Game) {
     }
 }
 
-fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
+fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), PlacementError>{
     let node = input::get_valid_input_pos(p, "Enter city location", &mut board.nodes);
     match node {
-        None => return Err(IllegalPlacementError::Quit),
+        None => return Err(PlacementError::Quit),
         _ => (),
     }
     let node = node.unwrap();
 
     if let Some(s) = &mut node.settlement {
         if s.settlement_type == SettlementType::City {
-            return Err(IllegalPlacementError::AlreadyCity)
+            return Err(PlacementError::AlreadyCity)
         }
 
         if s.player != p.color {
-            return Err(IllegalPlacementError::NotOwner)
+            return Err(PlacementError::NotOwner)
         }
 
         s.settlement_type = SettlementType::City;  
         Ok(())          
     } else {
-        return Err(IllegalPlacementError::NoSettlement)
+        return Err(PlacementError::NoSettlement)
     }
 }
+

@@ -10,7 +10,7 @@ mod game;
 
 use renderer::conf;
 
-use crate::game::Card;
+use crate::{game::Card, node::NodeIdx};
 #[macroquad::main(conf)]
 async fn main() {
     let mut game = game::Game::new().await;
@@ -22,21 +22,30 @@ async fn main() {
     use board::Resource;
     for r in [Resource::Brick, Resource::Wood, Resource::Sheep, Resource::Wheat, Resource::Ore] {
         game.players[0].hand[r as usize] += 3;
-    }
+    }    
+    game.players[1].cards.push(Card::RoadBuiling);
+    game.players[1].cards.push(Card::Point);
+
     game.players[1].cards.push(Card::Point);
     game.players[1].cards.push(Card::Point);
 
 
     for i in 0..game::NUM_PLAYERS {
         // do placement
-        placement::place_village_initial(&mut game.players[i], &mut game.board);
+        let idx: NodeIdx = placement::place_village_initial(&mut game.players[i], &mut game.board);
+        game.render().await;
+
+        placement::place_road_initial(i, &mut game, idx);
         game.render().await;
     }
 
     for i in (0..game::NUM_PLAYERS).rev() {
         // do 2nd placement
         // give resources
-        placement::place_village_initial(&mut game.players[i], &mut game.board);
+        let idx: NodeIdx = placement::place_village_initial(&mut game.players[i], &mut game.board);
+        game.render().await;
+
+        placement::place_road_initial(i, &mut game, idx);
         game.render().await;
     }
 

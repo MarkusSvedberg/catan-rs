@@ -17,12 +17,12 @@ pub enum Action {
     EndTurn,
 } 
 
-pub fn get_valid_action(player_id: usize, game: &mut Game) -> Action {
+pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Card>) {
     loop {
         let player = &mut game.players[player_id];
         let a = get_action(&player);
         match a {
-            Action::EndTurn => return a,
+            Action::EndTurn => return (a, None),
             Action::PlaceVillage => {
                 let req = [1, 1, 1, 0, 1];
                 if !check_materials(player, &req) {
@@ -30,7 +30,7 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> Action {
                 }
 
                 remove_materials(player, &mut game.bank, &req);
-                return a;
+                return (a, None);
             },
             Action::PlaceCity => {
                 let req = [0, 0, 0, 3, 2];
@@ -45,7 +45,7 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> Action {
                     }
                     // actually removes materials before we choose the location
                     remove_materials(player, &mut game.bank, &req);
-                    return a;
+                    return (a, None);
                 }
                 println!("Illegal action, no villages to upgrade!\n");
             }
@@ -55,7 +55,7 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> Action {
                     continue;
                 }
                 remove_materials(player, &mut game.bank, &req);
-                return a;
+                return (a, None);
             }
             Action::BuyCard => {
                 if game.bank.cards.len() == 0 {
@@ -70,17 +70,25 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> Action {
                 
 
                 remove_materials(player, &mut game.bank, &req);
-                return a;
+                return (a, None);
             }
 
             Action::PlayCard => {
-                if player.cards.len() == 0 {
+                let mut playable = 0;
+                for c in &player.cards {
+                    if *c != Card::Point {
+                        playable += 1;
+                    }
+                }
+                
+                if playable == 0 {
                     println!("Can't play development cards, none available");
                     continue;
                 }
 
+
                 let card = select_card(&player);
-                return a;
+                return (a, card)
             }
 
             _ => unimplemented!()
@@ -108,8 +116,11 @@ fn read_input_card(player: &Player) -> Result<Card, InputError> {
 
     print!("\n{:?}, enter which card to play:\n", player.color);
     
-    for (i,a) in player.cards.iter().enumerate() {
-        println!("{}: {a:?}", i+1);
+    for (i,c) in player.cards.iter().enumerate() {
+        if *c == Card::Point {
+            continue;
+        }
+        println!("{}: {c:?}", i+1);
     }
 
     io::stdout().flush().map_err(InputError::Io)?;
@@ -122,6 +133,10 @@ fn read_input_card(player: &Player) -> Result<Card, InputError> {
     let num = buffer.trim().parse::<u8>().map_err(InputError::Parse)?;
 
     for (i,c) in player.cards.iter().enumerate() {
+        if *c == Card::Point {
+            continue;
+        }
+
         if i+1 == num as usize {
             return Ok(*c);
         }
