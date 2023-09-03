@@ -10,10 +10,10 @@ pub enum Action {
     PlaceRoad,
     PlaceVillage,
     PlaceCity,
-    BuyCard,
     PlayCard,
     PlayerTrade,
     BankTrade,
+    BuyCard,
     EndTurn,
     Roll,
 } 
@@ -23,6 +23,12 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
         let player = &mut game.players[player_id];
         let mut actions: Vec<Action> = Action::iter().collect();
         actions.pop();
+        // if we are out of development cards, don't offer the option of buying one
+        if game.bank.cards.len() == 0 {
+            actions.remove(6);
+        }
+
+
         let a = get_action(&player, &actions, "enter your action.");
         match a {
             Action::EndTurn => return (a, None),
@@ -94,8 +100,10 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
                 let card = select_card(&player);
                 return (a, card)
             }
+            Action::BankTrade => todo!(),
+            Action::PlayerTrade => todo!(),
 
-            _ => unimplemented!()
+            _ => unreachable!("Unknown action?!")
          }
     }
 }
