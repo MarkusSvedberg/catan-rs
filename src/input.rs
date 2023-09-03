@@ -77,14 +77,15 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
             }
 
             Action::PlayCard => {
-                let mut playable = 0;
+                let mut playable = false;
                 for c in &player.cards {
                     if *c != Card::Point {
-                        playable += 1;
+                        playable = true;
+                        break;
                     }
                 }
-                
-                if playable == 0 {
+
+                if playable == false {
                     println!("Can't play development cards, none available");
                     continue;
                 }

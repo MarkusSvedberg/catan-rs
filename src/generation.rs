@@ -127,6 +127,7 @@ fn generate_faces() -> (FaceMap, FaceIdx) {
             let resource_type = tiles.pop().expect("Ran out of tiles?!");
             let index: FaceIdx = (x, y);                
             
+            //TODO: ensure 8,6 are not adjacent
             let roll: u8;
             let mut bandit = false;
             if resource_type.is_some() {

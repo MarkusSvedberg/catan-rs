@@ -82,7 +82,6 @@ impl Game {
             }
             self.render().await; 
 
-            // TODO: pre-roll action
             let d1 = rand::thread_rng().gen_range(1u8..7);
             let d2 = rand::thread_rng().gen_range(1u8..7);
             let roll = (d1, d2);
@@ -139,7 +138,16 @@ impl Game {
                 };
 
                 let res = f.resource_type.expect("Tried to push desert into player's hand?!");
-                p.hand[res as usize] += num;
+
+                // We found a resource to push to player p. Ensure that the resource is available in the bank.
+                if self.bank.resources[res as usize] < num {
+                    p.hand[res as usize] += self.bank.resources[res as usize];
+                    self.bank.resources[res as usize] = 0;
+                } else {
+                    p.hand[res as usize] += num;
+                    self.bank.resources[res as usize] -= num;
+                }
+
             }
 
             found += 1;
