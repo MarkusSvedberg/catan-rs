@@ -1,7 +1,7 @@
 use std::{io::{self, Write}, collections::HashMap};
 use strum::{EnumIter, IntoEnumIterator};
 
-use crate::board::{Board, SettlementType};
+use crate::board::{Board, SettlementType, Resource};
 use crate::game::Player;
 
 #[derive(Debug, EnumIter, PartialEq, Eq)]
@@ -16,18 +16,34 @@ pub enum Action {
     EndTurn,
 } 
 
-pub fn get_valid_action(player: &Player, board: &Board) -> Action {
+pub fn get_valid_action(player: &mut Player, board: &Board) -> Action {
     loop {
         let a = get_action(player);
         match a {
             Action::EndTurn => return a,
-            Action::PlaceVillage => return a,
+            Action::PlaceVillage => {
+                let req = [1, 1, 1, 0, 1];
+                if check_materials(player, &req) {
+                    remove_materials(player, &req);
+
+                    return a;
+                }
+                println!()
+            },
             Action::PlaceCity => {
+                let req = [0, 0, 0, 3, 2];
+                if !check_materials(player, &req) {
+                    continue;
+                }
                 for node in &player.settlements {
                     let s = board.nodes.get(&node).expect("Player claimed illegal node?!").settlement.as_ref();
-                    if s.is_some_and(|st| st.settlement_type == SettlementType::Village) {
-                        return a;
+                    if !s.is_some_and(|st| st.settlement_type == SettlementType::Village) {
+                        continue;
+                        
                     }
+                    // actually removes materials before we choose the location
+                    remove_materials(player, &req);
+                    return a;
                 }
                 println!("Illegal action, no villages to upgrade!\n");
             }  
@@ -46,10 +62,38 @@ pub fn get_action(player: &Player) -> Action {
     }
 }
 
+fn check_materials(player: &Player, requirement: &[u8; 5]) -> bool {
+    let mut enough = true;
+    for i in 0..5 {
+        let has = player.hand[i] >= requirement[i];
+        enough &= has;
+        if !has {
+            println!("Necessary materials missing: {} {:?}", requirement[i]-player.hand[i], Resource::try_from(i).unwrap())
+        }
+    }
+    enough
+}
+
+fn remove_materials(player: &mut Player, requirement: &[u8; 5]) {
+    for i in 0..5 {
+        player.hand[i] -= requirement[i];
+    }
+}
+
 fn read_input_action(player: &Player) -> Result<Action, InputError> {
     let mut buffer = String::new();
 
-    println!("{:?}, enter your action: ", player.color);
+    print!("{:?}, enter your action. Hand: ", player.color);
+    for i in 0..5 {
+        if player.hand[i] > 0 {
+            print!("{} {:?}", player.hand[i], Resource::try_from(i).unwrap());
+            if i != 4 {
+                print!(", ");
+            }
+        }
+    }
+    println!();
+    
     for (i,a) in Action::iter().enumerate() {
         println!("{}: {a:?}", i+1);
     }

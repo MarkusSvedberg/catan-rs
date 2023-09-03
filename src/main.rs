@@ -15,6 +15,14 @@ async fn main() {
 
     game.board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(game.players[0].color);
     game.board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(game.players[0].color);
+
+    use board::Resource;
+    for r in [Resource::Brick, Resource::Wood, Resource::Sheep, Resource::Wheat, Resource::Ore] {
+        game.players[0].hand[r as usize] += 3;
+    }
+
+    
+
     game.render().await;
 
     let mut turn_count: u8 = 1;

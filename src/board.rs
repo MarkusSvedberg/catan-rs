@@ -18,13 +18,29 @@ pub enum SettlementType{
     City
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Resource {
     Wood,
     Brick,
     Sheep,
     Ore,
     Wheat
+}
+
+impl TryFrom<usize> for Resource {
+    fn try_from(x: usize) -> Result<Self, Self::Error> {
+        match x {
+            x if x == Resource::Wood as usize => Ok(Resource::Wood),
+            x if x == Resource::Brick as usize => Ok(Resource::Brick),
+            x if x == Resource::Sheep as usize => Ok(Resource::Sheep),
+            x if x == Resource::Ore as usize => Ok(Resource::Ore),
+            x if x == Resource::Wheat as usize => Ok(Resource::Wheat),
+
+            _ => Err(()),
+        }
+    }
+
+    type Error = ();
 }
 
 #[derive(Clone, Copy)]

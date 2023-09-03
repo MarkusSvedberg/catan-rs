@@ -4,7 +4,7 @@ use strum::EnumIter;
 
 use crate::{generation, input, placement};
 
-use crate::board::{Board, Resource, SettlementType};
+use crate::board::{Board, SettlementType};
 use crate::edge::EdgeIdx;
 use crate::node::NodeIdx;
 use crate::renderer::Renderer;
@@ -25,7 +25,7 @@ pub struct Player {
     pub id: usize,
 
     pub color: PlayerColor,
-    pub hand: Vec<Resource>,
+    pub hand: [u8; 5],
     pub roads: Vec<EdgeIdx>,
     pub settlements: Vec<NodeIdx>,
 }
@@ -111,7 +111,7 @@ impl Game {
                 };
 
                 let res = f.resource_type.expect("Tried to push desert into player's hand?!");
-                p.hand.extend(vec![res; num]);
+                p.hand[res as usize] += num;
             }
 
             found += 1;

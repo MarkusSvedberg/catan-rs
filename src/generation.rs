@@ -160,7 +160,7 @@ pub fn generate_players(num_players: usize) -> Vec<Player> {
     for id in 0..num_players {
         let color = colors.pop().expect("Not enough colors for new player?");
 
-        players.push( Player { id, color, hand: vec![], roads: vec![], settlements: vec![] } );
+        players.push( Player { id, color, hand: [0; 5], roads: vec![], settlements: vec![] } );
     }
 
     players
