@@ -5,7 +5,7 @@ use strum::{EnumIter, IntoEnumIterator};
 use crate::{board::{SettlementType, Resource}, game::{Bank, Card, Game, PlayerColor}, face::FaceIdx};
 use crate::game::Player;
 
-#[derive(Debug, EnumIter, PartialEq, Eq)]
+#[derive(Debug, EnumIter, PartialEq, Eq, Clone, Copy)]
 pub enum Action {
     PlaceRoad,
     PlaceVillage,
@@ -15,12 +15,15 @@ pub enum Action {
     PlayerTrade,
     BankTrade,
     EndTurn,
+    Roll,
 } 
 
 pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Card>) {
     loop {
         let player = &mut game.players[player_id];
-        let a = get_action(&player);
+        let mut actions: Vec<Action> = Action::iter().collect();
+        actions.pop();
+        let a = get_action(&player, &actions, "enter your action.");
         match a {
             Action::EndTurn => return (a, None),
             Action::PlaceVillage => {
@@ -96,6 +99,34 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
     }
 }
 
+pub fn get_valid_preroll_action(player_id: usize, game: &mut Game) -> (Action, Option<Card>){
+    loop {
+        let player = &mut game.players[player_id];
+        let a = get_action(&player, &vec![Action::PlayCard, Action::Roll], "do you want to act before rolling?");
+        match a {
+            Action::PlayCard => {
+                let mut playable = 0;
+                for c in &player.cards {
+                    if *c != Card::Point {
+                        playable += 1;
+                    }
+                }
+                
+                if playable == 0 {
+                    println!("Can't play development cards, none available");
+                    continue;
+                }
+
+
+                let card = select_card(&player);
+                return (a, card)
+            }
+            Action::Roll => return (a, None),
+            _ => unimplemented!("Invalid preroll action")
+         }
+    }
+}
+
 pub fn select_card(player: &Player) -> Option<Card> {
     loop {
         let res = read_input_card(player);
@@ -146,9 +177,9 @@ fn read_input_card(player: &Player) -> Result<Card, InputError> {
 
 }
 
-pub fn get_action(player: &Player) -> Action {
+pub fn get_action(player: &Player, actions: &Vec<Action>, msg: &str) -> Action {
     loop {
-        let res = read_input_action(player);
+        let res = read_input_action(player, actions, msg);
         if let Ok(a) = res {
             return a;
         }
@@ -175,10 +206,10 @@ fn remove_materials(player: &mut Player, bank: &mut Bank, requirement: &[u8; 5])
     }
 }
 
-fn read_input_action(player: &Player) -> Result<Action, InputError> {
+fn read_input_action(player: &Player, actions: &Vec<Action>, msg: &str) -> Result<Action, InputError> {
     let mut buffer = String::new();
 
-    print!("\n{:?}, enter your action. Hand: ", player.color);
+    print!("\n{:?}, {msg} Hand: ", player.color);
     for i in 0..5 {
         if player.hand[i] > 0 {
             print!("{} {:?}", player.hand[i], Resource::try_from(i).unwrap());
@@ -191,7 +222,7 @@ fn read_input_action(player: &Player) -> Result<Action, InputError> {
     }
     println!();
     
-    for (i,a) in Action::iter().enumerate() {
+    for (i,a) in actions.iter().enumerate() {
         println!("{}: {a:?}", i+1);
     }
 
@@ -201,9 +232,9 @@ fn read_input_action(player: &Player) -> Result<Action, InputError> {
 
     let num = buffer.trim().parse::<u8>().map_err(InputError::Parse)?;
 
-    for (i,a) in Action::iter().enumerate() {
+    for (i,a) in actions.iter().enumerate() {
         if i+1 == num as usize {
-            return Ok(a);
+            return Ok(*a);
         }
     }
 

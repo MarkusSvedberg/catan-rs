@@ -74,6 +74,14 @@ impl Game {
 
     pub async fn turn(&mut self) -> bool{
         for id in 0..NUM_PLAYERS {
+            for c in &self.players[id].cards {
+                if *c != Card::Point {
+                    take_preroll_action(id, self).await;
+                    break;
+                }
+            }
+            self.render().await; 
+
             // TODO: pre-roll action
             let d1 = rand::thread_rng().gen_range(1u8..7);
             let d2 = rand::thread_rng().gen_range(1u8..7);
@@ -192,6 +200,28 @@ impl Game {
 fn check_win(p: &mut Player, scores: &mut [u8; NUM_PLAYERS], board: &Board) -> bool {
     scores[p.id] = calc_player_score(p, &board);
     if scores[p.id] >= 10 { true } else { false }
+}
+
+async fn take_preroll_action(player_id: usize, game: &mut Game) -> Action {
+    let (a, card) = input::get_valid_preroll_action(player_id, game);
+
+    match a {
+        Action::PlayCard => {
+            if card == None {
+                return a;
+            }
+
+            let card = card.unwrap();
+            println!("Playing {card:?}!");
+            play_card(player_id, card, game).await;
+            let idx = game.players[player_id].cards.iter().position(|c| *c == card).unwrap();
+            game.players[player_id].cards.remove(idx);
+        }
+        Action::Roll => return a,
+        _ => unreachable!("Invalid action before roll!")
+    }
+
+    return a;
 }
 
 async fn take_action(player_id: usize, game: &mut Game) -> Action {
