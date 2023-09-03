@@ -154,6 +154,39 @@ impl Game {
     pub async fn render(&self) {
         self.renderer.render(&self.board).await;
     }
+
+    pub async fn setup(&mut self) {
+        for i in 0..NUM_PLAYERS {
+            // do placement
+            let idx: NodeIdx = placement::place_village_initial(&mut self.players[i], &mut self.board);
+            self.render().await;
+    
+            placement::place_road_initial(i, self, idx);
+            self.render().await;
+        }
+    
+        for i in (0..NUM_PLAYERS).rev() {
+            // do 2nd placement
+            let idx: NodeIdx = placement::place_village_initial(&mut self.players[i], &mut self.board);
+            self.render().await;
+    
+            placement::place_road_initial(i, self, idx);
+            self.render().await;
+    
+            // give resources
+            for (_, face) in &self.board.faces {
+                for node in &face.nodes {
+                    if *node == idx {
+                        let res = face.resource_type;
+                        if res == None {
+                            continue;
+                        }
+                        self.players[i].hand[res.unwrap() as usize] += 1;
+                    }
+                }
+            }
+        }
+    }
 }
 
 fn check_win(p: &mut Player, scores: &mut [u8; NUM_PLAYERS], board: &Board) -> bool {
@@ -298,3 +331,4 @@ fn calc_player_score(p: &Player, board: &Board) -> u8 {
 
     sum
 }
+
