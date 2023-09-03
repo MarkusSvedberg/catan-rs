@@ -3,7 +3,6 @@ use crate::input;
 
 use crate::game::Player;
 use crate::board::{Settlement, SettlementType, Board};
-use crate::node::NodeIdx;
 
 #[derive(Debug)]
 pub enum IllegalPlacementError {
@@ -13,6 +12,7 @@ pub enum IllegalPlacementError {
     NoSettlement,
     InvalidEdge,
     TooClose,
+    Quit,
 }
 
 pub fn place_road(player: &mut Player, board: &mut Board) {
@@ -21,13 +21,29 @@ pub fn place_road(player: &mut Player, board: &mut Board) {
         if res.is_ok() {
             return;
         }
+        match res {
+            Err(IllegalPlacementError::Quit) => return,
+            _ => (),
+        }
+
         println!("Invalid Placement: {:?}, try again", res.err().unwrap());
     }
 }
 
 fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let n1: NodeIdx = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes).index;
-    let n2: NodeIdx = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes).index;
+    let n1 = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes);
+    match n1 {
+        None => return Err(IllegalPlacementError::Quit),
+        _ => (),
+    }
+    let n1 = n1.unwrap().index;
+
+    let n2 = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes);
+    match n2 {
+        None => return Err(IllegalPlacementError::Quit),
+        _ => (),
+    }
+    let n2 = n2.unwrap().index;
 
     let Some(edge) = board.get_edge(n1, n2) else {
         return Err(IllegalPlacementError::InvalidEdge);
@@ -66,18 +82,43 @@ fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacem
     }
 }
 
-pub fn place_village(player: &mut Player, board: &mut Board) {
+pub fn place_village_initial(player: &mut Player, board: &mut Board) {
     loop {
-        let res = try_place_village(player, board);
+        let res = try_place_village(player, board, true);
         if res.is_ok() {
             return;
         }
+        match res {
+            Err(IllegalPlacementError::Quit) => return,
+            _ => (),
+        }
+
         println!("Invalid Placement: {:?}, try again", res.err().unwrap());
     }
 }
 
-fn try_place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes).index;
+pub fn place_village(player: &mut Player, board: &mut Board) {
+    loop {
+        let res = try_place_village(player, board, false);
+        if res.is_ok() {
+            return;
+        }
+        match res {
+            Err(IllegalPlacementError::Quit) => return,
+            _ => (),
+        }
+
+        println!("Invalid Placement: {:?}, try again", res.err().unwrap());
+    }
+}
+
+fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result<(), IllegalPlacementError>{
+    let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes);
+    match node {
+        None => return Err(IllegalPlacementError::Quit),
+        _ => (),
+    }
+    let node = node.unwrap().index;
 
     let mut owns_something = false;
     for other in &board.nodes.get(&node).unwrap().neighbours {
@@ -90,7 +131,7 @@ fn try_place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPla
         }
     }
 
-    if !owns_something {
+    if !owns_something && !initial {
         return Err(IllegalPlacementError::NotOwner)
     }
 
@@ -117,12 +158,22 @@ pub fn place_city(player: &mut Player, board: &mut Board) {
         if res.is_ok() {
             return;
         }
+        match res {
+            Err(IllegalPlacementError::Quit) => return,
+            _ => (),
+        }
+
         println!("Invalid Placement: {:?}, try again", res.err().unwrap());
     }
 }
 
 fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
     let node = input::get_valid_input_pos(p, "Enter city location", &mut board.nodes);
+    match node {
+        None => return Err(IllegalPlacementError::Quit),
+        _ => (),
+    }
+    let node = node.unwrap();
 
     if let Some(s) = &mut node.settlement {
         if s.settlement_type == SettlementType::City {

@@ -92,7 +92,7 @@ fn remove_materials(player: &mut Player, requirement: &[u8; 5]) {
 fn read_input_action(player: &Player) -> Result<Action, InputError> {
     let mut buffer = String::new();
 
-    print!("{:?}, enter your action. Hand: ", player.color);
+    print!("\n{:?}, enter your action. Hand: ", player.color);
     for i in 0..5 {
         if player.hand[i] > 0 {
             print!("{} {:?}", player.hand[i], Resource::try_from(i).unwrap());
@@ -125,6 +125,7 @@ fn read_input_action(player: &Player) -> Result<Action, InputError> {
 
 #[derive(Debug)]
 pub enum InputError {
+    Back,
     BadNum,
     NumArgs,
     Io(io::Error),
@@ -134,6 +135,7 @@ pub enum InputError {
 impl std::fmt::Display for InputError {
     fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
         match *self {
+            InputError::Back => write!(f, "Player quit option"),
             InputError::BadNum => write!(f, "Unrecognized option entered"),
             InputError::NumArgs => write!(f, "Wrong number of arguments"),
             InputError::Io(ref err) => write!(f, "IO error: {}", err),
@@ -145,6 +147,7 @@ impl std::fmt::Display for InputError {
 impl std::error::Error for InputError {
     fn cause(&self) -> Option<&dyn std::error::Error> {
         match *self {
+            InputError::Back => None,
             InputError::BadNum => None,
             InputError::NumArgs => None,
             InputError::Io(ref err) => Some(err),
@@ -153,25 +156,37 @@ impl std::error::Error for InputError {
     }
 }
 
-pub fn get_valid_input_pos<'a, T>(player: &Player, msg: &str, map: &'a mut HashMap<(u8, u8), T>) -> &'a mut T{
+pub fn get_valid_input_pos<'a, T>(player: &Player, msg: &str, map: &'a mut HashMap<(u8, u8), T>) -> Option<&'a mut T>{
     loop {
         let pos = get_input_pos(player, msg);
+        if pos == None {
+            return None
+        } 
+        let pos = pos.unwrap();
+
         let res = map.get(&pos);
         if res.is_some() {
-            return map.get_mut(&pos).unwrap();
+            return Some(map.get_mut(&pos).unwrap());
         }
         println!("Illegal input, try again");
 
     }
 }
 
-fn get_input_pos(player: &Player, msg: &str) -> (u8, u8) {
+fn get_input_pos(player: &Player, msg: &str) -> Option<(u8, u8)> {
     loop {
         let res = read_input_pos(player, msg);
-        if let Ok(pos) = res {
-            return pos
+        if let Err(e) = res {
+            match e {
+                InputError::Back => return None,
+                _ => ()
+            }
+        } else {
+            if let Ok(pos) = res {
+                return Some(pos)
+            }
+            println!("Malformed input, try again.");
         }
-        println!("Malformed input, try again.");
     }
 }
 
@@ -182,6 +197,10 @@ fn read_input_pos(player: &Player, msg: &str) -> Result<(u8,u8), InputError> {
     print!("{:?}, {msg} as x,y: ", player.color);
     io::stdout().flush().map_err(InputError::Io)?;
     io::stdin().read_line(&mut buffer).map_err(InputError::Io)?;
+
+    if buffer.chars().next().unwrap() == 0x001B as char{
+        return Err(InputError::Back)
+    }
 
 
     let mut coords = vec![];

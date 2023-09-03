@@ -13,8 +13,8 @@ use renderer::conf;
 async fn main() {
     let mut game = game::Game::new().await;
 
-    game.board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(game.players[0].color);
-    game.board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(game.players[0].color);
+    //game.board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(game.players[0].color);
+    //game.board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(game.players[0].color);
 
     use board::Resource;
     for r in [Resource::Brick, Resource::Wood, Resource::Sheep, Resource::Wheat, Resource::Ore] {
@@ -24,6 +24,19 @@ async fn main() {
     edge::print_edges(&game.board.edges);
 
     game.render().await;
+
+    for i in 0..game::NUM_PLAYERS {
+        // do placement
+        placement::place_village_initial(&mut game.players[i], &mut game.board);
+        game.render().await;
+    }
+
+    for i in (0..game::NUM_PLAYERS).rev() {
+        // do 2nd placement
+        // give resources
+        placement::place_village_initial(&mut game.players[i], &mut game.board);
+        game.render().await;
+    }
 
     let mut turn_count: u8 = 1;
     loop {

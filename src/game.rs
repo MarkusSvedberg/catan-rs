@@ -30,7 +30,7 @@ pub struct Player {
     pub settlements: Vec<NodeIdx>,
 }
 
-const NUM_PLAYERS: usize = 4;
+pub const NUM_PLAYERS: usize = 4;
 
 pub struct Game {
     pub board: Board,
@@ -55,16 +55,17 @@ impl Game {
 
     pub async fn turn(&mut self) -> bool{
         for id in 0..NUM_PLAYERS {
+            // TODO: pre-roll action
+            let d1 = rand::thread_rng().gen_range(1u8..7);
+            let d2 = rand::thread_rng().gen_range(1u8..7);
+            let roll = (d1, d2);
+
+            self.board.roll = roll;
+            println!("Roll: {d1} + {d2} = {}", d1+d2);
+            self.render().await;       
+            self.deal_cards(roll);
+            
             loop {
-                // TODO: pre-roll action
-                let d1 = rand::thread_rng().gen_range(1u8..7);
-                let d2 = rand::thread_rng().gen_range(1u8..7);
-                let roll = (d1, d2);
-
-                self.board.roll = roll;
-                self.render().await;            
-
-                self.deal_cards(roll);
 
                 let a = take_action(&mut self.players[id], &mut self.board);
     
