@@ -1,7 +1,9 @@
+use crate::edge::EdgeIdx;
 use crate::input;
 
 use crate::game::Player;
 use crate::board::{Settlement, SettlementType, Board};
+use crate::node::NodeIdx;
 
 #[derive(Debug)]
 pub enum IllegalPlacementError {
@@ -23,23 +25,38 @@ pub fn place_road(player: &mut Player, board: &mut Board) {
 }
 
 fn try_place_road(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let n1 = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes).index;
-    let n2 = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes).index;
+    let n1: NodeIdx = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes).index;
+    let n2: NodeIdx = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes).index;
 
-    let edge = {
-        let e1 =  board.edges.get_mut(&(n1, n2));
-        if e1.is_some(){
-            e1.unwrap()
-        } else {
-            let e2 = board.edges.get_mut(&(n2, n1));
-            if e2.is_some() {
-                e2.unwrap()
-            } else {
-                return Err(IllegalPlacementError::InvalidEdge);
+    let Some(edge) = board.get_edge(n1, n2) else {
+        return Err(IllegalPlacementError::InvalidEdge);
+    };
+
+    let mut owns_something = false;
+    'outer: for n in [n1, n2] {
+        let node = board.nodes.get(&n).unwrap();
+        if let Some(s) = node.settlement.as_ref() {
+            if s.player == p.color {
+                owns_something = true;
+                break 'outer;
             }
         }
-    };
+
+        for other in &node.neighbours {
+            let e: EdgeIdx = board.get_edge(n, *other).expect("no edge between neighbours?!");
+            if let Some(player) = board.edges.get(&e).unwrap().road {
+                if player == p.color {
+                    owns_something = true;
+                    break 'outer;
+                }
+            }
+        }
+    }
+    if !owns_something {
+        return Err(IllegalPlacementError::NotOwner)
+    }
     
+    let edge = board.edges.get_mut(&edge).unwrap();
     if edge.road.is_none() {
         edge.road = Some ( p.color );
         Ok(())
@@ -59,7 +76,24 @@ pub fn place_village(player: &mut Player, board: &mut Board) {
 }
 
 fn try_place_village(p: &mut Player, board: &mut Board) -> Result<(), IllegalPlacementError>{
-    let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes);
+    let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes).index;
+
+    let mut owns_something = false;
+    for other in &board.nodes.get(&node).unwrap().neighbours {
+        let e: EdgeIdx = board.get_edge(node, *other).expect("No neighbours?!");
+        if let Some(player) = board.edges.get(&e).unwrap().road {
+            if player == p.color {
+                owns_something = true;
+                break;
+            }
+        }
+    }
+
+    if !owns_something {
+        return Err(IllegalPlacementError::NotOwner)
+    }
+
+    let node = board.nodes.get_mut(&node).unwrap();
     if node.settlement.is_none() {
         node.settlement = Some( Settlement { settlement_type: SettlementType::Village, index: node.index, player: p.color } );
 

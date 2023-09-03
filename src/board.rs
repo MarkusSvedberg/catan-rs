@@ -3,7 +3,7 @@ use std::fmt::Debug;
 use crate::game::PlayerColor;
 use crate::face::{FaceMap, print_faces};
 use crate::node::{NodeMap, print_nodes, NodeIdx};
-use crate::edge::{EdgeMap, print_edges};
+use crate::edge::{EdgeMap, print_edges, EdgeIdx};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Settlement {
@@ -65,3 +65,23 @@ impl Debug for Board {
         write!(f, "}}")
     }
 }
+
+impl Board {
+    pub fn get_edge(&self, n1: NodeIdx, n2: NodeIdx) -> Option<EdgeIdx> {
+        let e1 = self.edges.get(&(n1, n2));
+        if e1.is_some(){
+            Some(e1.unwrap().index)
+
+        } else {
+            let e2 = self.edges.get(&(n2, n1));
+            if e2.is_some() {
+                Some(e2.unwrap().index)
+
+            } else {
+                None
+            }
+        }
+    
+    }
+}
+
