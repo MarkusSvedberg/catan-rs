@@ -1,7 +1,7 @@
 use std::collections::{HashMap, HashSet};
 
 use strum::IntoEnumIterator;
-use crate::game::{Player, PlayerColor};
+use crate::game::{Player, PlayerColor, Bank, Card};
 use crate::face::{FaceIdx, Face, FaceMap};
 use crate::node::{NodeIdx, Node, NodeMap};
 use crate::edge::{EdgeIdx, Edge, EdgeMap};
@@ -18,7 +18,7 @@ const HARBOR_LOCATIONS: [EdgeIdx; 9] = [((0,  0), (1,  0)),
                                         ((3,  5), (4,  5))];
 
 pub fn generate_board() -> Board {
-    let faces: FaceMap = generate_faces();
+    let (faces, knight_pos) = generate_faces();
     let edges: EdgeMap = generate_edges();
     let mut nodes: NodeMap = generate_nodes();
     
@@ -44,7 +44,7 @@ pub fn generate_board() -> Board {
     }
 
 
-    Board { faces, nodes, edges, roll: (6, 6) }
+    Board { faces, nodes, edges, roll: (6, 6), knight_pos }
 
 }
 
@@ -115,10 +115,11 @@ fn generate_nodes() -> NodeMap {
     nodes
 }
 
-fn generate_faces() -> FaceMap {
+fn generate_faces() -> (FaceMap, FaceIdx) {
     let mut faces: FaceMap = HashMap::new();
     let mut tiles = random_faces();
     let mut values = dice_values();
+    let mut knight_pos: FaceIdx = (0, 0);
 
     let xs = [3, 4, 5, 4, 3];
     for y in 0..5u8 {
@@ -133,6 +134,7 @@ fn generate_faces() -> FaceMap {
             } else {
                 roll = 7;
                 bandit = true;
+                knight_pos = index;
             }
 
             let mut nodes = [(0, 0); 6];
@@ -151,7 +153,7 @@ fn generate_faces() -> FaceMap {
         }
     }
 
-    faces
+    (faces, knight_pos)
 }
 
 pub fn generate_players(num_players: usize) -> Vec<Player> {
@@ -160,10 +162,35 @@ pub fn generate_players(num_players: usize) -> Vec<Player> {
     for id in 0..num_players {
         let color = colors.pop().expect("Not enough colors for new player?");
 
-        players.push( Player { id, color, hand: [0; 5], roads: vec![], settlements: vec![] } );
+        players.push(Player { id, color, hand: [0; 5], roads: vec![], cards: vec![], settlements: vec![] } );
     }
 
     players
+}
+
+pub fn generate_bank() -> Bank {
+    let resources = [19; 5];
+    let cards = random_cards();
+
+    Bank { resources, cards }
+}
+
+fn random_cards() -> Vec<Card> {
+    let knights = vec![Card::Knight; 14];
+    let vps = vec![Card::Point; 5];
+    let rest = vec![Card::Monopoly, Card::Monopoly, 
+                               Card::RoadBuiling, Card::RoadBuiling, 
+                               Card::YearOfPlenty, Card::YearOfPlenty];
+    
+    let mut cards = vec![];
+    cards.extend(knights);
+    cards.extend(vps);
+    cards.extend(rest);
+
+    use rand::seq::SliceRandom;
+    cards.shuffle(&mut rand::thread_rng());
+
+    cards
 }
 
 fn random_harbors() -> Vec<HarborResource> {

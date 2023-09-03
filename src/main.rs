@@ -9,9 +9,12 @@ mod renderer;
 mod game;
 
 use renderer::conf;
+
+use crate::game::Card;
 #[macroquad::main(conf)]
 async fn main() {
     let mut game = game::Game::new().await;
+    game.render().await;
 
     //game.board.edges.get_mut(&((0u8,0u8), (1u8, 0u8))).unwrap().road = Some(game.players[0].color);
     //game.board.edges.get_mut(&((0u8,0u8), (1u8, 1u8))).unwrap().road = Some(game.players[0].color);
@@ -20,10 +23,9 @@ async fn main() {
     for r in [Resource::Brick, Resource::Wood, Resource::Sheep, Resource::Wheat, Resource::Ore] {
         game.players[0].hand[r as usize] += 3;
     }
+    game.players[1].cards.push(Card::Point);
+    game.players[1].cards.push(Card::Point);
 
-    edge::print_edges(&game.board.edges);
-
-    game.render().await;
 
     for i in 0..game::NUM_PLAYERS {
         // do placement

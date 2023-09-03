@@ -1,7 +1,9 @@
 use std::fmt::Debug;
 
+use strum::EnumIter;
+
 use crate::game::PlayerColor;
-use crate::face::{FaceMap, print_faces};
+use crate::face::{FaceMap, print_faces, FaceIdx};
 use crate::node::{NodeMap, print_nodes, NodeIdx};
 use crate::edge::{EdgeMap, print_edges, EdgeIdx};
 
@@ -18,7 +20,7 @@ pub enum SettlementType{
     City
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, Hash)]
 pub enum Resource {
     Wood,
     Brick,
@@ -54,6 +56,7 @@ pub struct Board {
     pub nodes: NodeMap, 
     pub edges: EdgeMap,
     pub roll: (u8, u8),
+    pub knight_pos: FaceIdx,
 }
 
 impl Debug for Board {

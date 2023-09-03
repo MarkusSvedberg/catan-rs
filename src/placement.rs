@@ -1,7 +1,7 @@
 use crate::edge::EdgeIdx;
 use crate::input;
 
-use crate::game::Player;
+use crate::game::{Player, Game};
 use crate::board::{Settlement, SettlementType, Board};
 
 #[derive(Debug)]
@@ -15,9 +15,9 @@ pub enum IllegalPlacementError {
     Quit,
 }
 
-pub fn place_road(player: &mut Player, board: &mut Board) {
+pub fn place_road(player_id: usize, game: &mut Game) {
     loop {
-        let res = try_place_road(player, board);
+        let res = try_place_road(&mut game.players[player_id], &mut game.board);
         if res.is_ok() {
             return;
         }
@@ -97,9 +97,9 @@ pub fn place_village_initial(player: &mut Player, board: &mut Board) {
     }
 }
 
-pub fn place_village(player: &mut Player, board: &mut Board) {
+pub fn place_village(player_id: usize, game: &mut Game) {
     loop {
-        let res = try_place_village(player, board, false);
+        let res = try_place_village(&mut game.players[player_id], &mut game.board, false);
         if res.is_ok() {
             return;
         }
@@ -152,9 +152,9 @@ fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result
     }
 }
 
-pub fn place_city(player: &mut Player, board: &mut Board) {
+pub fn place_city(player_id: usize, game: &mut Game) {
     loop {
-        let res = try_place_city(player, board);
+        let res = try_place_city(&mut game.players[player_id], &mut game.board);
         if res.is_ok() {
             return;
         }
