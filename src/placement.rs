@@ -1,4 +1,5 @@
 use crate::edge::EdgeIdx;
+use crate::face::FaceIdx;
 use crate::input;
 
 use crate::game::{Player, Game};
@@ -52,21 +53,23 @@ fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -
             initial.unwrap()
 
         } else {
-            let node = input::get_valid_input_pos(p, "Enter road location 1", &mut board.nodes);
+            let msg = format!("{:?}, enter road location 1 as x,y: ", p.color);
+            let node = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg);
             match node {
                 None => return Err(PlacementError::Quit),
                 _ => (),
             }
-            node.unwrap().index
+            node.unwrap()
         }
     };
 
-    let n2 = input::get_valid_input_pos(p, "Enter road location 2", &mut board.nodes);
+    let msg = format!("{:?}, enter road location 2 as x,y: ", p.color);
+    let n2 = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg);
     match n2 {
         None => return Err(PlacementError::Quit),
         _ => (),
     }
-    let n2 = n2.unwrap().index;
+    let n2 = n2.unwrap();
 
     let Some(edge) = board.get_edge(n1, n2) else {
         return Err(PlacementError::InvalidEdge);
@@ -134,12 +137,13 @@ pub fn place_village(player_id: usize, game: &mut Game) -> NodeIdx {
 }
 
 fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result<NodeIdx, PlacementError>{
-    let node = input::get_valid_input_pos(p, "Enter village location", &mut board.nodes);
+    let msg = format!("{:?}, enter village location as x,y: ", p.color);
+    let node = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg);
     match node {
         None => return Err(PlacementError::Quit),
         _ => (),
     }
-    let node = node.unwrap().index;
+    let node = node.unwrap();
 
     let mut owns_something = false;
     for other in &board.nodes.get(&node).unwrap().neighbours {
@@ -189,12 +193,15 @@ pub fn place_city(player_id: usize, game: &mut Game) {
 }
 
 fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), PlacementError>{
-    let node = input::get_valid_input_pos(p, "Enter city location", &mut board.nodes);
+    let msg = format!("{:?}, enter city location as x,y: ", p.color);
+    let node = input::
+    parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg);
     match node {
         None => return Err(PlacementError::Quit),
         _ => (),
     }
-    let node = node.unwrap();
+    let nodeidx = node.unwrap();
+    let node = board.nodes.get_mut(&nodeidx).unwrap();
 
     if let Some(s) = &mut node.settlement {
         if s.settlement_type == SettlementType::City {

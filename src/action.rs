@@ -84,8 +84,19 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
             actions.remove(6);
         }
 
+        let mut msg = format!("{:?}, your hand contains: ", player.color);
 
-        let a = input::get_action(&player, &actions, "enter your action.");
+        for i in 0..5 {
+            if player.hand[i] > 0 {
+                msg += &format!("{} {:?}, ", player.hand[i], Resource::try_from(i).unwrap());
+            }
+        }
+        
+        msg += "enter your action: \n";
+
+        let a = input::get_from_ensure(&actions, &msg, 
+                                                     "You have to choose an action...\n");
+
         match a {
             Action::EndTurn => return (a, None),
             Action::PlaceVillage => {
@@ -140,21 +151,13 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
             }
 
             Action::PlayCard => {
-                let mut playable = false;
-                for c in &player.cards {
-                    if *c != Card::Point {
-                        playable = true;
-                        break;
-                    }
-                }
-
-                if playable == false {
-                    println!("Can't play development cards, none available");
+                let playable = player.cards.iter().cloned().filter(|c| *c != Card::Point).collect::<Vec<Card>>();
+                if playable.len() == 0 {
+                    println!("No playable cards...");
                     continue;
                 }
 
-
-                let card = input::read_card(&player);
+                let card = input::get_from(&playable, "Select a card to play:");
                 return (a, card)
             }
             Action::BankTrade => todo!(),
@@ -168,23 +171,31 @@ pub fn get_valid_action(player_id: usize, game: &mut Game) -> (Action, Option<Ca
 pub fn get_valid_preroll_action(player_id: usize, game: &mut Game) -> (Action, Option<Card>){
     loop {
         let player = &mut game.players[player_id];
-        let a = input::get_action(&player, &vec![Action::PlayCard, Action::Roll], "do you want to act before rolling?");
+        let mut msg = format!("{:?}, your hand contains: ", player.color);
+
+        for i in 0..5 {
+            if player.hand[i] > 0 {
+                msg += &format!("{} {:?}", player.hand[i], Resource::try_from(i).unwrap());
+                if i != 4 {
+                    msg += ", ";
+                } else {
+                    msg += ". ";
+                }
+            }
+        }
+        msg += ". You have a development card. Do you want to act before rolling?";
+
+        let a = input::get_from_ensure(&vec![Action::PlayCard, Action::Roll], 
+                                                     &msg, "You have to choose an action...\n");
         match a {
             Action::PlayCard => {
-                let mut playable = 0;
-                for c in &player.cards {
-                    if *c != Card::Point {
-                        playable += 1;
-                    }
-                }
-                
-                if playable == 0 {
-                    println!("Can't play development cards, none available");
+                let playable = player.cards.iter().cloned().filter(|c| *c != Card::Point).collect::<Vec<Card>>();
+                if playable.len() == 0 {
+                    println!("No playable cards...");
                     continue;
                 }
 
-
-                let card = input::read_card(&player);
+                let card = input::get_from(&playable, "Select a card to play:");
                 return (a, card)
             }
             Action::Roll => return (a, None),
@@ -196,7 +207,10 @@ pub fn get_valid_preroll_action(player_id: usize, game: &mut Game) -> (Action, O
 async fn play_card(player_id: usize, card: Card, game: &mut Game) {
     match card {
         Card::Knight => { 
-            let index: FaceIdx = input::select_knight_location(player_id, game);
+            let index: FaceIdx = input::parse_legal(&|i: &FaceIdx| game.board.faces.contains_key(i), 
+                                                               "Choose where to place the knight as x,y: ", 
+                                                               "You have to place the knight...\n");
+
             game.board.faces.get_mut(&game.board.knight_pos).expect("Bandit not on board?!").bandit = false;
             game.board.knight_pos = index;
 
@@ -214,7 +228,9 @@ async fn play_card(player_id: usize, card: Card, game: &mut Game) {
                 return;
             }
 
-            let col = input::select_steal_player(&potentials, player_id, game);
+            let col = input::get_from_ensure(&potentials, 
+                                                           "Choose who to steal from!\n", 
+                                                       "You have to choose someone...");
             let other: &mut Player = game.get_player(col);
             if other.hand.len() == 0 {
                 return;
@@ -240,11 +256,10 @@ async fn play_card(player_id: usize, card: Card, game: &mut Game) {
             game.render().await;
         }
         Card::Monopoly => {
-            let res = input::select_resource(&mut Resource::iter().collect(), 1, &game.players[player_id]);
-            if res == None {
+            let Some(res) = input::get_from(&Resource::iter().collect(),
+                                                              "Select your resource: \n") else {
                 return;
-            }
-            let res = res.unwrap()[0];
+            };
 
             for i in 0..NUM_PLAYERS {
                 if i == player_id {
@@ -264,11 +279,10 @@ async fn play_card(player_id: usize, card: Card, game: &mut Game) {
                 }
             }
 
-            let res = input::select_resource(&mut bank_resources, 2, &game.players[player_id]);
-            if res == None {
+            let Some(resources) = input::get_from_n(&bank_resources, 2,
+                                                                         "Select your resource: \n") else {
                 return;
-            }
-            let resources = res.unwrap();
+            };
 
             for r in resources {
                 game.bank.resources[r as usize] -= 1;
