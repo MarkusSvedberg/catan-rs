@@ -29,10 +29,9 @@ fn draw_card(player_id: usize, game: &mut Game) {
 pub async fn take_action(player_id: usize, game: &mut Game) -> Action {
     let (a, card) = get_valid_action(player_id, game);
 
+    use Action as A;
     match a {
-        Action::PlaceVillage => { placement::place_village(player_id, game); },
-        Action::PlaceCity    => placement::place_city(player_id, game),
-        Action::PlaceRoad    => placement::place_road(player_id, game),
+        A::PlaceRoad | A::PlaceVillage | A::PlaceCity => { placement::place(player_id, game, a) },
         Action::BuyCard      => draw_card(player_id, game),
         Action::PlayCard     => {
             if card == None {
@@ -250,9 +249,9 @@ async fn play_card(player_id: usize, card: Card, game: &mut Game) {
             println!("Stole 1 {:?}!", Resource::try_from(res).unwrap());
         }
         Card::RoadBuiling => {
-            placement::place_road(player_id, game);
+            placement::place(player_id, game, Action::PlaceRoad);
             game.render().await;
-            placement::place_road(player_id, game);
+            placement::place(player_id, game, Action::PlaceRoad);
             game.render().await;
         }
         Card::Monopoly => {
