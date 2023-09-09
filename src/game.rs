@@ -1,15 +1,14 @@
-
 use rand::Rng;
-use strum::{EnumIter, IntoEnumIterator};
+use strum::EnumIter;
 
-use crate::face::FaceIdx;
-use crate::{generation, input, placement};
+use crate::{generation, placement};
 
-use crate::board::{Board, SettlementType, Resource};
+use crate::action::{self, Action};
+
+use crate::board::{Board, SettlementType};
 use crate::edge::EdgeIdx;
 use crate::node::NodeIdx;
 use crate::renderer::Renderer;
-use crate::input::Action;
 
 #[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq, Hash)]
 pub enum PlayerColor {
@@ -76,7 +75,7 @@ impl Game {
         for id in 0..NUM_PLAYERS {
             for c in &self.players[id].cards {
                 if *c != Card::Point {
-                    take_preroll_action(id, self).await;
+                    action::take_preroll_action(id, self).await;
                     break;
                 }
             }
@@ -93,7 +92,7 @@ impl Game {
             
             loop {
 
-                let a = take_action(id, self).await;
+                let a = action::take_action(id, self).await;
     
                 if check_win(&mut self.players[id], &mut self.scores, &self.board) {
                     println!("{:?} won!", self.players[id].color);
@@ -208,146 +207,6 @@ impl Game {
 fn check_win(p: &mut Player, scores: &mut [u8; NUM_PLAYERS], board: &Board) -> bool {
     scores[p.id] = calc_player_score(p, &board);
     if scores[p.id] >= 10 { true } else { false }
-}
-
-async fn take_preroll_action(player_id: usize, game: &mut Game) -> Action {
-    let (a, card) = input::get_valid_preroll_action(player_id, game);
-
-    match a {
-        Action::PlayCard => {
-            if card == None {
-                return a;
-            }
-
-            let card = card.unwrap();
-            println!("Playing {card:?}!");
-            play_card(player_id, card, game).await;
-            let idx = game.players[player_id].cards.iter().position(|c| *c == card).unwrap();
-            game.players[player_id].cards.remove(idx);
-        }
-        Action::Roll => return a,
-        _ => unreachable!("Invalid action before roll!")
-    }
-
-    return a;
-}
-
-async fn take_action(player_id: usize, game: &mut Game) -> Action {
-    let (a, card) = input::get_valid_action(player_id, game);
-
-    match a {
-        Action::PlaceVillage => { placement::place_village(player_id, game); },
-        Action::PlaceCity    => placement::place_city(player_id, game),
-        Action::PlaceRoad    => placement::place_road(player_id, game),
-        Action::BuyCard      => draw_card(player_id, game),
-        Action::PlayCard     => {
-            if card == None {
-                return a;
-            }
-
-            let card = card.unwrap();
-            println!("Playing {card:?}!");
-            play_card(player_id, card, game).await;
-            let idx = game.players[player_id].cards.iter().position(|c| *c == card).unwrap();
-            game.players[player_id].cards.remove(idx);
-        }
-        Action::EndTurn      => (),
-        _ => unimplemented!()
-    }
-
-    return a;
-}
-
-async fn play_card(player_id: usize, card: Card, game: &mut Game) {
-    match card {
-        Card::Knight => { 
-            let index: FaceIdx = input::play_knight(player_id, game);
-            game.board.faces.get_mut(&game.board.knight_pos).expect("Bandit not on board?!").bandit = false;
-            game.board.knight_pos = index;
-
-            let face = game.board.faces.get_mut(&game.board.knight_pos).unwrap();
-            face.bandit = true;
-
-            let mut potentials: Vec<PlayerColor> = vec![];
-            for n in &face.nodes {
-                if let Some(s) = game.board.nodes.get(n).expect("Face claims undefined node").settlement.as_ref() {
-                    potentials.push(s.player);
-                }
-            }
-
-            if potentials.len() == 0 {
-                return;
-            }
-
-            let col = input::steal(&potentials, player_id, game);
-            let other: &mut Player = game.get_player(col);
-            if other.hand.len() == 0 {
-                return;
-            }
-
-            let mut nonzero = vec![];
-            for i in 0..5 {
-                if other.hand[i] > 0 {
-                    nonzero.push(i);
-                }
-            }
-
-            let res = nonzero[rand::thread_rng().gen_range(0..nonzero.len())];
-            other.hand[res] -= 1;
-            game.players[player_id].hand[res] += 1;
-
-            println!("Stole 1 {:?}!", Resource::try_from(res).unwrap());
-        }
-        Card::RoadBuiling => {
-            placement::place_road(player_id, game);
-            game.render().await;
-            placement::place_road(player_id, game);
-            game.render().await;
-        }
-        Card::Monopoly => {
-            let res = input::select_resource(&mut Resource::iter().collect(), 1, &game.players[player_id]);
-            if res == None {
-                return;
-            }
-            let res = res.unwrap()[0];
-
-            for i in 0..NUM_PLAYERS {
-                if i == player_id {
-                    continue;
-                }
-
-                game.players[player_id].hand[res as usize] += game.players[i].hand[res as usize];
-                game.players[i].hand[res as usize] = 0;
-            }
-            println!("{:?} took all {res:?}", game.players[player_id].color);
-        }
-        Card::YearOfPlenty => {
-            let mut bank_resources: Vec<Resource> = vec![];
-            for i in 0..5 {
-                for _ in 0..game.bank.resources[i] {
-                    bank_resources.push(Resource::try_from(i).unwrap());
-                }
-            }
-
-            let res = input::select_resource(&mut bank_resources, 2, &game.players[player_id]);
-            if res == None {
-                return;
-            }
-            let resources = res.unwrap();
-
-            for r in resources {
-                game.bank.resources[r as usize] -= 1;
-                game.players[player_id].hand[r as usize] += 1;
-            }
-        },
-        Card::Point => unreachable!("Point card can not be played!"),
-    }
-}
-
-fn draw_card(player_id: usize, game: &mut Game) {
-    let card = game.bank.cards.pop().unwrap();
-    game.players[player_id].cards.push(card);
-    println!("Bought {card:?}!");
 }
 
 fn calc_player_score(p: &Player, board: &Board) -> u8 {

@@ -7,6 +7,7 @@ mod input;
 mod placement;
 mod renderer;
 mod game;
+mod action;
 
 use renderer::conf;
 #[macroquad::main(conf)]
