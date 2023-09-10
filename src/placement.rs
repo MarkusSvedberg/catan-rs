@@ -92,6 +92,7 @@ fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -
     let edge = board.edges.get_mut(&edge).unwrap();
     if edge.road.is_none() {
         edge.road = Some ( p.color );
+        p.roads.push( edge.index );
         Ok(())
     } else {
         Err(PlacementError::Occupied)

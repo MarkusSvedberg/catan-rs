@@ -76,6 +76,10 @@ pub async fn take_action(actions: &Vec<Action>, player_id: usize, game: &mut Gam
         A::PlayerTrade => todo!(),
     };
 
+    if a == A::PlayCard && did {
+        game.players[player_id].knights += 1;
+    }
+
     if did {
         remove_materials(&mut game.players[player_id], &mut game.bank, a);
     }

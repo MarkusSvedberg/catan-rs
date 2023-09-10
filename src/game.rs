@@ -1,3 +1,5 @@
+use std::collections::VecDeque;
+
 use rand::Rng;
 use strum::EnumIter;
 
@@ -38,6 +40,7 @@ pub struct Player {
     pub cards: Vec<Card>,
     pub roads: Vec<EdgeIdx>,
     pub settlements: Vec<NodeIdx>,
+    pub knights: u8
 }
 
 pub const NUM_PLAYERS: usize = 2;
@@ -48,6 +51,8 @@ pub struct Game {
     pub scores: [u8; NUM_PLAYERS],
     pub renderer: Renderer,
     pub bank: Bank,
+    pub longest_road: Option<(PlayerColor, u8)>,
+    pub largest_army: Option<(PlayerColor, u8)>,
 }
 
 pub struct Bank {
@@ -68,7 +73,7 @@ impl Game {
 
         let bank = generation::generate_bank();
 
-        Self { board, players, scores, renderer, bank }
+        Self { board, players, scores, renderer, bank, largest_army: None, longest_road: None }
     }
 
     pub async fn turn(&mut self) -> bool{
@@ -99,7 +104,7 @@ impl Game {
             loop {
                 let a = action::take_normal_action(id, self).await;
     
-                if check_win(&mut self.players[id], &mut self.scores, &self.board) {
+                if check_win(id, self) {
                     println!("{:?} won!", self.players[id].color);
                     return true;
                 }
@@ -211,9 +216,20 @@ impl Game {
     }
 }
 
-fn check_win(p: &mut Player, scores: &mut [u8; NUM_PLAYERS], board: &Board) -> bool {
-    scores[p.id] = calc_player_score(p, &board);
-    if scores[p.id] >= 10 { true } else { false }
+fn check_win(player_id: usize, game: &mut Game) -> bool {
+    game.scores[player_id] = calc_player_score(&game.players[player_id], &game.board);
+    if let Some((color, len)) = calc_longest_road(game) {
+        let id = game.get_player(color).id;
+        game.scores[id] += 2;
+        game.longest_road = Some((color, len));
+    } 
+
+    if let Some((color, size)) = calc_largest_army(game) {
+        game.scores[game.get_player(color).id] += 2;
+        game.largest_army = Some((color, size));
+    } 
+
+    if game.scores[player_id] >= 10 { true } else { false }
 }
 
 fn calc_player_score(p: &Player, board: &Board) -> u8 {
@@ -235,4 +251,62 @@ fn calc_player_score(p: &Player, board: &Board) -> u8 {
 
     sum
 }
+
+fn calc_largest_army(game: &Game) -> Option<(PlayerColor, u8)> {
+    // note that the color red gets discarded immediately
+    let target = game.longest_road.unwrap_or((PlayerColor::Red, 2)).1 + 1;
+    
+    for p in &game.players {
+        if p.knights >= target {
+            return Some((p.color, p.knights))
+        }
+    }
+    None
+}
+
+fn calc_longest_road(game: &Game) -> Option<(PlayerColor, u8)> {
+    let target = game.longest_road.unwrap_or((PlayerColor::Red, 4)).1 + 1;
+    
+    for p in &game.players {
+        for (n1, n2) in &p.roads {
+            let l1 = longest_road(p.color, n1, game);
+            let l2 = longest_road(p.color, n2, game);
+
+            if l1 >= target || l2 >= target {
+                println!("{:?} got longest road!", p.color);
+                return Some((p.color, u8::max(l1, l2)));
+            }
+        }
+    }
+    None
+}
+
+fn longest_road(p: PlayerColor, n: &NodeIdx, game: &Game) -> u8{
+    let mut len = 0;
+    let mut visited = vec![];
+    let mut queue = VecDeque::<(NodeIdx, u8)>::new();
+    queue.push_back((*n, 0));
+    while queue.len() > 0 {
+        let (n1, depth) = queue.pop_front().unwrap();
+        visited.push(n1);
+
+        for n2 in &game.board.nodes.get(&n1).unwrap().neighbours {
+            let Some(edgeidx) = game.board.get_edge(n1, *n2) else {
+                continue;
+            };
+            let Some(col) = game.board.edges.get(&edgeidx).unwrap().road else {
+                continue;
+            };
+
+            if !visited.contains(n2) && col == p {
+                queue.push_back((*n2, depth+1));
+                len = depth + 1;
+            }
+        }
+    }
+    len
+
+}
+
+
 
