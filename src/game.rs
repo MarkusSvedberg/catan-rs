@@ -92,7 +92,7 @@ impl Game {
             
             loop {
 
-                let a = action::take_action(id, self).await;
+                let a = action::take_normal_action(id, self).await;
     
                 if check_win(&mut self.players[id], &mut self.scores, &self.board) {
                     println!("{:?} won!", self.players[id].color);

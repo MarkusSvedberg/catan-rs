@@ -1,5 +1,18 @@
 use std::{io::{self, Write}, fmt::Debug};
 
+pub fn get_from_legal<T: Debug + Copy + Eq>(collection: &Vec<T>, predicate: &impl Fn(&T) -> bool, msg: &str) -> Option<T>{
+    loop {
+        let Some(t) = get_from(collection, msg) else {
+            return None;
+        };
+
+        if predicate(&t) {
+            return Some(t);
+        }
+        println!("Illegal input, try again");
+    }
+}
+
 pub fn get_from_n<T: Debug + Copy + Eq>(collection: &Vec<T>, n: usize, msg: &str) -> Option<Vec<T>> {
     let mut available = collection.clone();
     let mut output: Vec<T> = vec![];
