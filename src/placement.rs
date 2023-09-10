@@ -39,7 +39,7 @@ pub fn place_initial(playerid: usize, game: &mut Game, a: Action, initial: Optio
     }
 }
 
-pub fn place(playerid: usize, game: &mut Game, a: Action) {
+pub fn place(playerid: usize, game: &mut Game, a: Action) -> bool {
     let placer: fn(&mut Player, &mut Board) -> Result<(), PlacementError> = match a {
         Action::PlaceRoad => |p, b| try_place_road(p, b, None),
         Action::PlaceVillage => |p, b| { 
@@ -53,9 +53,9 @@ pub fn place(playerid: usize, game: &mut Game, a: Action) {
     };
 
     loop {
-        let Err(e) = placer(&mut game.players[playerid], &mut game.board) else { return };
+        let Err(e) = placer(&mut game.players[playerid], &mut game.board) else { return true };
         match e {
-            PlacementError::Quit => return,
+            PlacementError::Quit => return false,
             _ => (),
         }
 
@@ -69,7 +69,7 @@ fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -
             initial.unwrap()
         } else {
             let msg = format!("{:?}, enter road location 1 as x,y: ", p.color);
-            let Some(node) = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg) else {
+            let Some(node) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
                 return Err(PlacementError::Quit)
             }; 
             node
@@ -77,7 +77,7 @@ fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -
     };
 
     let msg = format!("{:?}, enter road location 2 as x,y: ", p.color);
-    let Some(n2) = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg) else {
+    let Some(n2) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
         return Err(PlacementError::Quit)
     };
 
@@ -100,7 +100,7 @@ fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -
 
 fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result<NodeIdx, PlacementError>{
     let msg = format!("{:?}, enter village location as x,y: ", p.color);
-    let Some(node) = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg) else {
+    let Some(node) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
         return Err(PlacementError::Quit);
     };
 
@@ -130,7 +130,7 @@ fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result
 
 fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), PlacementError>{
     let msg = format!("{:?}, enter city location as x,y: ", p.color);
-    let Some(nodeidx) = input::parse_legal_optional(|i: &FaceIdx| board.faces.contains_key(i), &msg) else {
+    let Some(nodeidx) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
         return Err(PlacementError::Quit)
     };
     let node = board.nodes.get_mut(&nodeidx).unwrap();

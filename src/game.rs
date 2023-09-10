@@ -20,7 +20,7 @@ pub enum PlayerColor {
     Green,
 }
 
-#[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq, Hash)]
 pub enum Card {
     RoadBuiling,
     Monopoly,
@@ -87,11 +87,16 @@ impl Game {
 
             self.board.roll = roll;
             println!("Roll: {d1} + {d2} = {}", d1+d2);
-            self.render().await;       
-            self.deal_cards(roll);
+            self.render().await;
+
+            if d1 + d2 != 7 {
+                self.deal_cards(roll);                
+            } else {
+                action::knight(id, self).await;
+                self.render().await;
+            }
             
             loop {
-
                 let a = action::take_normal_action(id, self).await;
     
                 if check_win(&mut self.players[id], &mut self.scores, &self.board) {
@@ -142,6 +147,7 @@ impl Game {
                 if self.bank.resources[res as usize] < num {
                     p.hand[res as usize] += self.bank.resources[res as usize];
                     self.bank.resources[res as usize] = 0;
+                    println!("Bank ran out of {res:?}!");
                 } else {
                     p.hand[res as usize] += num;
                     self.bank.resources[res as usize] -= num;
@@ -215,7 +221,7 @@ fn calc_player_score(p: &Player, board: &Board) -> u8 {
 
     for pos in &p.settlements {
         let s = board.nodes.get(pos).expect("tried to get settlement outside of board?!")
-                                                 .settlement.as_ref().expect("player claims ownership of unowned settlement");
+                                    .settlement.as_ref().expect("player claims ownership of unowned settlement");
         match s.settlement_type {
             SettlementType::Village => sum += 1,
             SettlementType::City => sum += 2,

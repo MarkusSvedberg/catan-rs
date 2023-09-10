@@ -1,6 +1,9 @@
 use std::{io::{self, Write}, fmt::Debug};
+use std::hash::Hash;
 
-pub fn get_from_legal<T: Debug + Copy + Eq>(collection: &Vec<T>, predicate: &impl Fn(&T) -> bool, msg: &str) -> Option<T>{
+use itertools::Itertools;
+
+pub fn get_from_legal<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, predicate: &impl Fn(&T) -> bool, msg: &str) -> Option<T>{
     loop {
         let Some(t) = get_from(collection, msg) else {
             return None;
@@ -13,7 +16,7 @@ pub fn get_from_legal<T: Debug + Copy + Eq>(collection: &Vec<T>, predicate: &imp
     }
 }
 
-pub fn get_from_n<T: Debug + Copy + Eq>(collection: &Vec<T>, n: usize, msg: &str) -> Option<Vec<T>> {
+pub fn get_from_n<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, n: usize, msg: &str) -> Option<Vec<T>> {
     let mut available = collection.clone();
     let mut output: Vec<T> = vec![];
     for _ in 0..n {
@@ -23,14 +26,15 @@ pub fn get_from_n<T: Debug + Copy + Eq>(collection: &Vec<T>, n: usize, msg: &str
             };
 
             output.push(r);
-            available.remove(available.iter().position(|r2| r == *r2).expect("Selected unavailable resource?!"));            
+            available.remove(available.iter().position(|r2| r == *r2).expect("Selected unavailable resource?!"));
+            break;           
         }
     }
     Some(output)
 }
 
 
-pub fn get_from_ensure<T: Debug + Copy>(collection: &Vec<T>, msg: &str, failmsg: &str) -> T {
+pub fn get_from_ensure<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, msg: &str, failmsg: &str) -> T {
     loop {
         let res = get_from(collection, &msg);
 
@@ -42,12 +46,10 @@ pub fn get_from_ensure<T: Debug + Copy>(collection: &Vec<T>, msg: &str, failmsg:
 } 
 
 
-pub fn get_from<T>(collection: &Vec<T>, msg: &str) -> Option<T> 
-    where T: Debug + Copy {
-
+pub fn get_from<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, msg: &str) -> Option<T> {
     print!{"{msg}"};
     loop {
-        for (i,c) in collection.iter().enumerate() {
+        for (i,c) in collection.iter().unique().enumerate() {
             println!("{}: {c:?}", i+1);
         }
 
@@ -62,7 +64,7 @@ pub fn get_from<T>(collection: &Vec<T>, msg: &str) -> Option<T>
         }
 
         let num = res.unwrap();
-        for (i,c) in collection.iter().enumerate() {
+        for (i,c) in collection.iter().unique().enumerate() {
             if i+1 == num {
                 return Some(*c);
             }

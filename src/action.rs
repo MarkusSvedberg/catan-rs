@@ -7,7 +7,7 @@ use crate::placement;
 use crate::game::{Game, Bank, Card, PlayerColor, Player, NUM_PLAYERS};
 use crate::board::{Resource, SettlementType};
 
-#[derive(Debug, EnumIter, PartialEq, Eq, Clone, Copy)]
+#[derive(Debug, EnumIter, PartialEq, Eq, Clone, Copy, Hash)]
 pub enum Action {
     PlaceRoad,
     PlaceVillage,
@@ -29,14 +29,12 @@ pub async fn take_preroll_action(player_id: usize, game: &mut Game) -> Action {
             msg += &format!("{} {:?}", player.hand[i], Resource::try_from(i).unwrap());
             if i != 4 {
                 msg += ", ";
-            } else {
-                msg += ". ";
             }
         }
     }
-    msg += ". You have a development card. Do you want to act before rolling?";
+    msg += ". You have a development card. Do you want to act before rolling?\n";
 
-    take_action(&vec![Action::PlayCard, Action::EndTurn], player_id, game, &msg).await
+    take_action(&vec![Action::PlayCard, Action::Roll], player_id, game, &msg).await
 }
 
 pub async fn take_normal_action(player_id: usize, game: &mut Game) -> Action {
@@ -68,19 +66,19 @@ pub async fn take_action(actions: &Vec<Action>, player_id: usize, game: &mut Gam
     let a = a.unwrap();
 
     use Action as A;
-    match a {
-        A::PlaceRoad | A::PlaceVillage | A::PlaceCity => { placement::place(player_id, game, a) },
-        A::BuyCard      => draw_card(player_id, game),
-        A::PlayCard     => play_card(player_id, game).await,
-        A::EndTurn      => (),
+    let did = match a {
+        A::PlaceRoad | A::PlaceVillage | A::PlaceCity => placement::place(player_id, game, a),
+        A::BuyCard           => draw_card(player_id, game),
+        A::PlayCard          => play_card(player_id, game).await,
+        A::EndTurn | A::Roll => true,
 
-        Action::BankTrade => todo!(),
-        Action::PlayerTrade => todo!(),
-        _ => unimplemented!()
+        A::BankTrade => bank_trade(player_id, game),
+        A::PlayerTrade => todo!(),
+    };
+
+    if did {
+        remove_materials(&mut game.players[player_id], &mut game.bank, a);
     }
-
-    //TODO: do not remove materials if player aborts, 
-    remove_materials(&mut game.players[player_id], &mut game.bank, a);
 
     return a;
 }
@@ -109,7 +107,7 @@ fn can_do_action(player: &Player, game: &Game, a: Action) -> bool{
         Action::PlaceRoad => {
             let req = [1, 1, 0, 0, 0];
 
-            //TODO: check for valid spots. 
+            //TODO: check if there are valid spots
             return check_materials(&player, &req)
         }
 
@@ -133,25 +131,61 @@ fn can_do_action(player: &Player, game: &Game, a: Action) -> bool{
                 return true
             }
         }
+        Action::EndTurn | Action::Roll => return true,
 
-        Action::BankTrade => todo!(),
+        Action::BankTrade => {
+            return check_materials(&player, &[4, 0, 0, 0, 0]) ||
+            check_materials(&player, &[0, 4, 0, 0, 0]) ||
+            check_materials(&player, &[0, 0, 4, 0, 0]) ||
+            check_materials(&player, &[0, 0, 0, 4, 0]) ||
+            check_materials(&player, &[0, 0, 0, 0, 4])
+        },
         Action::PlayerTrade => todo!(),
-
-        _ => unreachable!("Unknown action?!")
     }
 }
 
-async fn play_card(player_id: usize, game: &mut Game) {
+fn bank_trade(player_id: usize, game: &mut Game) -> bool {
+    let player = &mut game.players[player_id];
+
+    let mut tradable = vec![];
+    for i in 0..5 {
+        if player.hand[i] >= 4 {
+            tradable.push(Resource::try_from(i).unwrap());
+        }
+    }
+
+    let Some(trade_in) = input::get_from(&tradable, 
+                                            "Which resource do you want to trade in?\n") else {
+        return false;
+    };
+
+    let Some(recieve) = input::get_from_legal(&Resource::iter().collect(),
+                                                        &|res: &Resource| game.bank.resources[*res as usize] > 0
+                                                                                     && *res != trade_in,
+                                                        "Which resource do you want to recieve?\n") else {
+        return false;
+    };
+    game.bank.resources[recieve as usize] -= 1;
+    game.bank.resources[trade_in as usize] += 4;
+    
+    player.hand[recieve as usize] += 1;
+    player.hand[trade_in as usize] -= 4;
+    return true;
+}
+
+async fn play_card(player_id: usize, game: &mut Game) -> bool {
     let playable = game.players[player_id].cards.iter().cloned()
                                                                   .filter(|c| *c != Card::Point)
                                                                   .collect::<Vec<Card>>();
 
-    let Some(card) = input::get_from(&playable, "Select a card to play:") else { todo!("How do we back out at this point?") };
+    let Some(card) = input::get_from(&playable, "Select a card to play:\n") else { 
+        return false;
+    };
 
     println!("Playing {card:?}!");
 
     match card {
-        Card::Knight => knight(player_id, game),
+        Card::Knight => knight(player_id, game).await,
         Card::RoadBuiling => road_building(player_id, game).await,
         Card::Monopoly => monopoly(player_id, game),
         Card::YearOfPlenty => year_of_plenty(player_id, game),
@@ -160,18 +194,22 @@ async fn play_card(player_id: usize, game: &mut Game) {
 
     let idx = game.players[player_id].cards.iter().position(|c| *c == card).unwrap();
     game.players[player_id].cards.remove(idx);
+    return true;
 }
 
-fn draw_card(player_id: usize, game: &mut Game) {
+fn draw_card(player_id: usize, game: &mut Game) -> bool{
     let card = game.bank.cards.pop().unwrap();
     game.players[player_id].cards.push(card);
     println!("Bought {card:?}!");
+    true
 }
 
-fn knight(player_id: usize, game: &mut Game) {
-    let index: FaceIdx = input::parse_legal(&|i: &FaceIdx| game.board.faces.contains_key(i), 
-                                       "Choose where to place the knight as x,y: ", 
-                                   "You have to place the knight...\n");
+pub async fn knight(player_id: usize, game: &mut Game) {
+    let msg = format!("{:?}, choose where to place the knight as x,y: ", game.players[player_id].color);
+
+    let index: FaceIdx = input::parse_legal(&|i: &FaceIdx| game.board.faces.contains_key(i) 
+                                            && *i != game.board.knight_pos, 
+                                            &msg, "You have to place the knight...\n");
 
 
     // move bandit to new face                               
@@ -179,12 +217,12 @@ fn knight(player_id: usize, game: &mut Game) {
     game.board.knight_pos = index;
     let face = game.board.faces.get_mut(&game.board.knight_pos).unwrap();
     face.bandit = true;
-
+    
     // Find out which opponents are adjacent to the robber
     let mut opponents: Vec<PlayerColor> = vec![];
     for n in &face.nodes {
         if let Some(s) = game.board.nodes.get(n).unwrap().settlement.as_ref() {
-            if s.player != game.players[player_id].color {
+            if s.player != game.players[player_id].color && !opponents.contains(&s.player){
                 opponents.push(s.player);
             }
         }
@@ -192,13 +230,21 @@ fn knight(player_id: usize, game: &mut Game) {
     if opponents.len() == 0 {
         return;
     }
+    game.render().await;
 
-    // Select who to rob
-    let col = input::get_from_ensure(&opponents, 
-                                             "Choose who to steal from!\n", 
-                                         "You have to choose someone...");
+    let col = {
+        if opponents.len() > 1 {
+            // Select who to rob
+            input::get_from_ensure(&opponents, 
+                              "Choose who to steal from!\n", 
+                          "You have to steal from someone...")
+        } else {
+            opponents[0]
+        }
+    };
+                                        
     let other: &mut Player = game.get_player(col);
-    if other.hand.len() == 0 {
+    if other.hand.iter().fold(0, |acc, x| acc + x) == 0 {
         return;
     }
 
@@ -218,10 +264,15 @@ fn knight(player_id: usize, game: &mut Game) {
 }
 
 async fn road_building(player_id: usize, game: &mut Game) {
-    placement::place(player_id, game, Action::PlaceRoad);
-    game.render().await;
-    placement::place(player_id, game, Action::PlaceRoad);
-    game.render().await;
+    let mut num = 0;
+    while num < 2 {
+        if placement::place(player_id, game, Action::PlaceRoad) {
+            num += 1;
+        } else {
+            println!("you have to place your road...\n");
+        }
+        game.render().await;
+    }
 }
 
 fn monopoly(player_id: usize, game: &mut Game) {
@@ -248,7 +299,7 @@ fn year_of_plenty(player_id: usize, game: &mut Game) {
     }
 
     let Some(resources) = input::get_from_n(&bank_resources, 2,
-                                                                    "Select your resource: \n") else {
+                                                      "Select your resource: \n") else {
         return;
     };
 
@@ -277,7 +328,8 @@ fn remove_materials(player: &mut Player, bank: &mut Bank, a: Action) {
         Action::PlaceCity => [0, 0, 0, 3, 2],
         Action::BuyCard => [0, 0, 1, 1, 1],
         Action::PlayerTrade => unimplemented!(),
-        Action::BankTrade => unimplemented!(),
+        // TODO: bank_trade removes its own materials. Try to harmonize?
+        Action::BankTrade => [0, 0, 0, 0, 0],
         _ => [0, 0, 0, 0, 0], 
     };
 
