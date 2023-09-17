@@ -36,7 +36,7 @@ pub async fn take_preroll_action(player_id: usize, game: &mut Game) -> Action {
     }
     msg += ". You have a development card. Do you want to act before rolling?\n";
 
-    take_action(&[Action::PlayCard, Action::Roll], player_id, game, &msg).await
+    take_action([Action::PlayCard, Action::Roll], player_id, game, &msg).await
 }
 
 pub async fn take_normal_action(player_id: usize, game: &mut Game) -> Action {
@@ -55,13 +55,15 @@ pub async fn take_normal_action(player_id: usize, game: &mut Game) -> Action {
     }
     msg += "enter your action:\n";
 
-    take_action(&actions, player_id, game, &msg).await
+    take_action(actions, player_id, game, &msg).await
 }
 
-pub async fn take_action(actions: &[Action], player_id: usize, game: &mut Game, msg: &str) -> Action {
+pub async fn take_action(actions: impl IntoIterator<Item = Action>, player_id: usize, game: &mut Game, msg: &str) -> Action {
     let mut a = None;
+
+    let actions = actions.into_iter().collect::<Vec<Action>>();
     while a.is_none() {
-        a = input::get_from_legal(actions, 
+        a = input::get_from_legal(actions.clone(), 
                        &|ac: &Action| can_do_action(&game.players[player_id], game, *ac),
                                   msg);
     }
@@ -160,12 +162,12 @@ fn bank_trade(player_id: usize, game: &mut Game) -> bool {
         }
     }
 
-    let Some(trade_in) = input::get_from(&tradable, 
+    let Some(trade_in) = input::get_from(tradable, 
                                             "Which resource do you want to trade in?\n") else {
         return false;
     };
 
-    let Some(recieve) = input::get_from_legal(&Resource::iter().collect::<Vec<_>>(),
+    let Some(recieve) = input::get_from_legal(Resource::iter(),
                                                         &|res: &Resource| game.bank.resources[*res as usize] > 0
                                                                                      && *res != trade_in,
                                                         "Which resource do you want to recieve?\n") else {
@@ -184,7 +186,7 @@ async fn play_card(player_id: usize, game: &mut Game) -> bool {
                                                                   .filter(|c| *c != Card::Point)
                                                                   .collect::<Vec<Card>>();
 
-    let Some(card) = input::get_from(&playable, "Select a card to play:\n") else { 
+    let Some(card) = input::get_from(playable, "Select a card to play:\n") else { 
         return false;
     };
 
@@ -241,7 +243,7 @@ pub async fn knight(player_id: usize, game: &mut Game) {
     let col = {
         if opponents.len() > 1 {
             // Select who to rob
-            input::get_from_ensure(&opponents, 
+            input::get_from_ensure(opponents, 
                               "Choose who to steal from!\n", 
                           "You have to steal from someone...")
         } else {
@@ -282,7 +284,7 @@ async fn road_building(player_id: usize, game: &mut Game) {
 }
 
 fn monopoly(player_id: usize, game: &mut Game) {
-    let Some(res) = input::get_from(&Resource::iter().collect::<Vec<Resource>>(),
+    let Some(res) = input::get_from(Resource::iter(),
                                          "Select your resource: \n") else { return };
 
     for i in 0..NUM_PLAYERS {
@@ -304,7 +306,7 @@ fn year_of_plenty(player_id: usize, game: &mut Game) {
         }
     }
 
-    let Some(resources) = input::get_from_n(&bank_resources, 2,
+    let Some(resources) = input::get_from_n(bank_resources, 2,
                                                       "Select your resource: \n") else {
         return;
     };

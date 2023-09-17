@@ -7,12 +7,13 @@ use std::{
 use itertools::Itertools;
 
 pub fn get_from_legal<T: Debug + Copy + Eq + Hash>(
-    collection: &[T],
+    iter: impl IntoIterator<Item = T>,
     predicate: &impl Fn(&T) -> bool,
     msg: &str,
 ) -> Option<T> {
+    let col: Vec<T> = iter.into_iter().collect();
     loop {
-        let Some(t) = get_from(collection, msg) else {
+        let Some(t) = get_from(col.clone(), msg) else {
             return None;
         };
 
@@ -24,22 +25,22 @@ pub fn get_from_legal<T: Debug + Copy + Eq + Hash>(
 }
 
 pub fn get_from_n<T: Debug + Copy + Eq + Hash>(
-    collection: &[T],
+    iter: impl IntoIterator<Item = T>,
     n: usize,
     msg: &str,
 ) -> Option<Vec<T>> {
-    let mut available = Vec::from(collection);
+    let mut available: Vec<T> = iter.into_iter().collect();
     let mut output: Vec<T> = vec![];
     for _ in 0..n {
-        let Some(r) = get_from(&available, msg) else {
+        let Some(r) = get_from(available.iter(), msg) else {
             return None
         };
 
-        output.push(r);
+        output.push(*r);
         available.remove(
             available
                 .iter()
-                .position(|r2| r == *r2)
+                .position(|r2| r == r2)
                 .expect("Selected unavailable resource?!"),
         );
     }
@@ -47,12 +48,13 @@ pub fn get_from_n<T: Debug + Copy + Eq + Hash>(
 }
 
 pub fn get_from_ensure<T: Debug + Copy + Eq + Hash>(
-    collection: &[T],
+    iter: impl IntoIterator<Item = T>,
     msg: &str,
     failmsg: &str,
 ) -> T {
+    let col: Vec<T> = iter.into_iter().collect();
     loop {
-        let res = get_from(collection, msg);
+        let res = get_from(col.clone(), msg);
 
         match res {
             Some(a) => return a,
@@ -61,10 +63,14 @@ pub fn get_from_ensure<T: Debug + Copy + Eq + Hash>(
     }
 }
 
-pub fn get_from<T: Debug + Copy + Eq + Hash>(collection: &[T], msg: &str) -> Option<T> {
+pub fn get_from<T: Debug + Copy + Eq + Hash>(
+    iter: impl IntoIterator<Item = T>,
+    msg: &str,
+) -> Option<T> {
     print! {"{msg}"};
+    let col: Vec<T> = iter.into_iter().collect();
     loop {
-        for (i, c) in collection.iter().unique().enumerate() {
+        for (i, c) in col.iter().unique().enumerate() {
             println!("{}: {c:?}", i + 1);
         }
 
@@ -79,7 +85,7 @@ pub fn get_from<T: Debug + Copy + Eq + Hash>(collection: &[T], msg: &str) -> Opt
         }
 
         let num = res.unwrap();
-        for (i, c) in collection.iter().unique().enumerate() {
+        for (i, c) in col.iter().unique().enumerate() {
             if i + 1 == num {
                 return Some(*c);
             }
