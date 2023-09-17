@@ -3,8 +3,8 @@ use crate::edge::EdgeIdx;
 use crate::face::FaceIdx;
 use crate::input;
 
-use crate::game::{Player, Game};
-use crate::board::{Settlement, SettlementType, Board};
+use crate::board::{Board, Settlement, SettlementType};
+use crate::game::{Game, Player};
 use crate::node::NodeIdx;
 
 #[derive(Debug)]
@@ -18,7 +18,12 @@ pub enum PlacementError {
     Quit,
 }
 
-pub fn place_initial(playerid: usize, game: &mut Game, a: Action, initial: Option<NodeIdx>) -> Option<NodeIdx>{
+pub fn place_initial(
+    playerid: usize,
+    game: &mut Game,
+    a: Action,
+    initial: Option<NodeIdx>,
+) -> Option<NodeIdx> {
     loop {
         if a == Action::PlaceRoad {
             if let Err(e) = try_place_road(&mut game.players[playerid], &mut game.board, initial) {
@@ -42,11 +47,11 @@ pub fn place_initial(playerid: usize, game: &mut Game, a: Action, initial: Optio
 pub fn place(playerid: usize, game: &mut Game, a: Action) -> bool {
     let placer: fn(&mut Player, &mut Board) -> Result<(), PlacementError> = match a {
         Action::PlaceRoad => |p, b| try_place_road(p, b, None),
-        Action::PlaceVillage => |p, b| { 
+        Action::PlaceVillage => |p, b| {
             let Err(e) = try_place_village(p, b, false) else {
                 return Ok(())
             };
-            return Err(e);
+            Err(e)
         },
         Action::PlaceCity => try_place_city,
         _ => unreachable!("trying to place something ?????"),
@@ -54,24 +59,27 @@ pub fn place(playerid: usize, game: &mut Game, a: Action) -> bool {
 
     loop {
         let Err(e) = placer(&mut game.players[playerid], &mut game.board) else { return true };
-        match e {
-            PlacementError::Quit => return false,
-            _ => (),
+        if let PlacementError::Quit = e {
+            return false;
         }
 
         println!("Invalid Placement: {:?}, try again", e);
     }
 }
 
-fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -> Result<(), PlacementError>{
+fn try_place_road(
+    p: &mut Player,
+    board: &mut Board,
+    initial: Option<NodeIdx>,
+) -> Result<(), PlacementError> {
     let n1 = {
-        if initial.is_some() {
-            initial.unwrap()
+        if let Some(pos) = initial {
+            pos
         } else {
             let msg = format!("{:?}, enter road location 1 as x,y: ", p.color);
             let Some(node) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
                 return Err(PlacementError::Quit)
-            }; 
+            };
             node
         }
     };
@@ -86,41 +94,46 @@ fn try_place_road(p: &mut Player, board: &mut Board, initial: Option<NodeIdx>) -
     };
 
     if !owns_something(n1, n2, p, board) {
-        return Err(PlacementError::NotOwner)
+        return Err(PlacementError::NotOwner);
     }
-    
+
     let edge = board.edges.get_mut(&edge).unwrap();
     if edge.road.is_none() {
-        edge.road = Some ( p.color );
-        p.roads.push( edge.index );
+        edge.road = Some(p.color);
+        p.roads.push(edge.index);
         Ok(())
     } else {
         Err(PlacementError::Occupied)
     }
 }
 
-fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result<NodeIdx, PlacementError>{
+fn try_place_village(
+    p: &mut Player,
+    board: &mut Board,
+    initial: bool,
+) -> Result<NodeIdx, PlacementError> {
     let msg = format!("{:?}, enter village location as x,y: ", p.color);
     let Some(node) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
         return Err(PlacementError::Quit);
     };
 
     if !owns_roads(node, p, board) && !initial {
-        return Err(PlacementError::NotOwner)
+        return Err(PlacementError::NotOwner);
     }
 
     for other in &board.nodes.get(&node).unwrap().neighbours {
         if board.nodes.get(other).unwrap().settlement.is_some() {
-            return Err(PlacementError::TooClose)
+            return Err(PlacementError::TooClose);
         }
     }
 
     let node = board.nodes.get_mut(&node).unwrap();
     if node.settlement.is_none() {
-        node.settlement = Some( Settlement { settlement_type: SettlementType::Village, 
-                                             index: node.index, 
-                                             player: p.color 
-                                            } );
+        node.settlement = Some(Settlement {
+            settlement_type: SettlementType::Village,
+            index: node.index,
+            player: p.color,
+        });
 
         p.settlements.push(node.index);
         Ok(node.index)
@@ -129,7 +142,7 @@ fn try_place_village(p: &mut Player, board: &mut Board, initial: bool) -> Result
     }
 }
 
-fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), PlacementError>{
+fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), PlacementError> {
     let msg = format!("{:?}, enter city location as x,y: ", p.color);
     let Some(nodeidx) = input::parse_legal_optional(|i: &FaceIdx| board.nodes.contains_key(i), &msg) else {
         return Err(PlacementError::Quit)
@@ -141,15 +154,15 @@ fn try_place_city(p: &mut Player, board: &mut Board) -> Result<(), PlacementErro
     };
 
     if s.settlement_type == SettlementType::City {
-        return Err(PlacementError::AlreadyCity)
+        return Err(PlacementError::AlreadyCity);
     }
 
     if s.player != p.color {
-        return Err(PlacementError::NotOwner)
+        return Err(PlacementError::NotOwner);
     }
 
-    s.settlement_type = SettlementType::City;  
-    Ok(())          
+    s.settlement_type = SettlementType::City;
+    Ok(())
 }
 
 fn owns_something(n1: NodeIdx, n2: NodeIdx, p: &mut Player, board: &mut Board) -> bool {
@@ -179,4 +192,3 @@ fn owns_roads(node: NodeIdx, p: &mut Player, board: &mut Board) -> bool {
     }
     false
 }
-

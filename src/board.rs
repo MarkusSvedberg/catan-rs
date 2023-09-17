@@ -2,10 +2,10 @@ use std::fmt::Debug;
 
 use strum::EnumIter;
 
+use crate::edge::{print_edges, EdgeIdx, EdgeMap};
+use crate::face::{print_faces, FaceIdx, FaceMap};
 use crate::game::PlayerColor;
-use crate::face::{FaceMap, print_faces, FaceIdx};
-use crate::node::{NodeMap, print_nodes, NodeIdx};
-use crate::edge::{EdgeMap, print_edges, EdgeIdx};
+use crate::node::{print_nodes, NodeIdx, NodeMap};
 
 #[derive(Debug, PartialEq, Eq)]
 pub struct Settlement {
@@ -15,9 +15,9 @@ pub struct Settlement {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SettlementType{
+pub enum SettlementType {
     Village,
-    City
+    City,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, EnumIter, Hash)]
@@ -26,7 +26,7 @@ pub enum Resource {
     Brick,
     Sheep,
     Ore,
-    Wheat
+    Wheat,
 }
 
 impl TryFrom<usize> for Resource {
@@ -53,7 +53,7 @@ pub enum HarborResource {
 
 pub struct Board {
     pub faces: FaceMap,
-    pub nodes: NodeMap, 
+    pub nodes: NodeMap,
     pub edges: EdgeMap,
     pub roll: (u8, u8),
     pub knight_pos: FaceIdx,
@@ -72,19 +72,11 @@ impl Debug for Board {
 impl Board {
     pub fn get_edge(&self, n1: NodeIdx, n2: NodeIdx) -> Option<EdgeIdx> {
         let e1 = self.edges.get(&(n1, n2));
-        if e1.is_some(){
-            Some(e1.unwrap().index)
-
+        if let Some(edge) = e1 {
+            Some(edge.index)
         } else {
             let e2 = self.edges.get(&(n2, n1));
-            if e2.is_some() {
-                Some(e2.unwrap().index)
-
-            } else {
-                None
-            }
+            e2.map(|edge| edge.index)
         }
-    
     }
 }
-

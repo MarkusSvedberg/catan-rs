@@ -1,9 +1,16 @@
-use std::{io::{self, Write}, fmt::Debug};
 use std::hash::Hash;
+use std::{
+    fmt::Debug,
+    io::{self, Write},
+};
 
 use itertools::Itertools;
 
-pub fn get_from_legal<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, predicate: &impl Fn(&T) -> bool, msg: &str) -> Option<T>{
+pub fn get_from_legal<T: Debug + Copy + Eq + Hash>(
+    collection: &[T],
+    predicate: &impl Fn(&T) -> bool,
+    msg: &str,
+) -> Option<T> {
     loop {
         let Some(t) = get_from(collection, msg) else {
             return None;
@@ -16,41 +23,49 @@ pub fn get_from_legal<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, predicat
     }
 }
 
-pub fn get_from_n<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, n: usize, msg: &str) -> Option<Vec<T>> {
-    let mut available = collection.clone();
+pub fn get_from_n<T: Debug + Copy + Eq + Hash>(
+    collection: &[T],
+    n: usize,
+    msg: &str,
+) -> Option<Vec<T>> {
+    let mut available = Vec::from(collection);
     let mut output: Vec<T> = vec![];
     for _ in 0..n {
-        loop {
-            let Some(r) = get_from(&available, msg) else {
-                return None
-            };
+        let Some(r) = get_from(&available, msg) else {
+            return None
+        };
 
-            output.push(r);
-            available.remove(available.iter().position(|r2| r == *r2).expect("Selected unavailable resource?!"));
-            break;           
-        }
+        output.push(r);
+        available.remove(
+            available
+                .iter()
+                .position(|r2| r == *r2)
+                .expect("Selected unavailable resource?!"),
+        );
     }
     Some(output)
 }
 
-
-pub fn get_from_ensure<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, msg: &str, failmsg: &str) -> T {
+pub fn get_from_ensure<T: Debug + Copy + Eq + Hash>(
+    collection: &[T],
+    msg: &str,
+    failmsg: &str,
+) -> T {
     loop {
-        let res = get_from(collection, &msg);
+        let res = get_from(collection, msg);
 
         match res {
             Some(a) => return a,
             None => println!("{failmsg}"),
         }
     }
-} 
+}
 
-
-pub fn get_from<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, msg: &str) -> Option<T> {
-    print!{"{msg}"};
+pub fn get_from<T: Debug + Copy + Eq + Hash>(collection: &[T], msg: &str) -> Option<T> {
+    print! {"{msg}"};
     loop {
-        for (i,c) in collection.iter().unique().enumerate() {
-            println!("{}: {c:?}", i+1);
+        for (i, c) in collection.iter().unique().enumerate() {
+            println!("{}: {c:?}", i + 1);
         }
 
         let res = try_parse::<usize>("");
@@ -59,20 +74,19 @@ pub fn get_from<T: Debug + Copy + Eq + Hash>(collection: &Vec<T>, msg: &str) -> 
             Err(_) => {
                 println!("Bad input, try again.");
                 continue;
-            },
+            }
             Ok(_) => (),
         }
 
         let num = res.unwrap();
-        for (i,c) in collection.iter().unique().enumerate() {
-            if i+1 == num {
+        for (i, c) in collection.iter().unique().enumerate() {
+            if i + 1 == num {
                 return Some(*c);
             }
         }
         println!("Unrecognized option");
     }
 }
-
 
 pub fn parse_legal<T: Readable<T>>(predicate: &impl Fn(&T) -> bool, msg: &str, failmsg: &str) -> T {
     loop {
@@ -84,7 +98,10 @@ pub fn parse_legal<T: Readable<T>>(predicate: &impl Fn(&T) -> bool, msg: &str, f
     }
 }
 
-pub fn parse_legal_optional<T: Readable<T>>(predicate: impl Fn(&T) -> bool, msg: &str) -> Option<T> {
+pub fn parse_legal_optional<T: Readable<T>>(
+    predicate: impl Fn(&T) -> bool,
+    msg: &str,
+) -> Option<T> {
     loop {
         let Some(t) = parse_valid::<T>(msg) else {
             return None;
@@ -106,40 +123,40 @@ fn parse_valid<T: Readable<T>>(msg: &str) -> Option<T> {
             Err(_) => {
                 println!("Bad input, try again.");
                 continue;
-            },
+            }
             Ok(t) => return Some(t),
         }
     }
 }
 
 fn try_parse<T: Readable<T>>(msg: &str) -> Result<T, InputError> {
-    print!{"{msg}"};
+    print! {"{msg}"};
     let mut buffer = String::new();
 
     io::stdout().flush().map_err(InputError::Io)?;
     io::stdin().read_line(&mut buffer).map_err(InputError::Io)?;
 
-    if buffer.chars().next().unwrap() == 0x001B as char{
-        return Err(InputError::Back)
+    if buffer.chars().next().unwrap() == 0x001B as char {
+        return Err(InputError::Back);
     }
 
-    return T::parse(buffer.trim())
+    return T::parse(buffer.trim());
 }
 
 pub trait Readable<T> {
     fn parse(buffer: &str) -> Result<T, InputError>;
 }
 
-impl Readable<usize> for usize{
+impl Readable<usize> for usize {
     fn parse(buffer: &str) -> Result<usize, InputError> {
         buffer.trim().parse::<usize>().map_err(InputError::Parse)
     }
 }
 
-impl Readable<(u8, u8)> for (u8, u8){
+impl Readable<(u8, u8)> for (u8, u8) {
     fn parse(buffer: &str) -> Result<(u8, u8), InputError> {
         let mut coords = vec![];
-        for s in buffer.split(",") {
+        for s in buffer.split(',') {
             let x = s.trim().parse::<u8>().map_err(InputError::Parse)?;
             coords.push(x);
         }
@@ -181,4 +198,3 @@ impl std::error::Error for InputError {
         }
     }
 }
-

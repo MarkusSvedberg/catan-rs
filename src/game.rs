@@ -18,7 +18,7 @@ pub enum PlayerColor {
     Blue,
     Orange,
     Black,
-    White, 
+    White,
     Green,
 }
 
@@ -28,7 +28,7 @@ pub enum Card {
     Monopoly,
     Knight,
     Point,
-    YearOfPlenty
+    YearOfPlenty,
 }
 
 #[derive(Debug)]
@@ -40,7 +40,7 @@ pub struct Player {
     pub cards: Vec<Card>,
     pub roads: Vec<EdgeIdx>,
     pub settlements: Vec<NodeIdx>,
-    pub knights: u8
+    pub knights: u8,
 }
 
 pub const NUM_PLAYERS: usize = 2;
@@ -64,19 +64,27 @@ impl Game {
     pub async fn new() -> Self {
         let players = generation::generate_players(NUM_PLAYERS);
         let scores = [0u8; NUM_PLAYERS];
-        
-        let mut board = generation::generate_board();
-        let mut renderer = Renderer::new(&mut board);
+
+        let board = generation::generate_board();
+        let mut renderer = Renderer::new(&board);
 
         renderer.initialize_font().await;
         renderer.render(&board).await;
 
         let bank = generation::generate_bank();
 
-        Self { board, players, scores, renderer, bank, largest_army: None, longest_road: None }
+        Self {
+            board,
+            players,
+            scores,
+            renderer,
+            bank,
+            largest_army: None,
+            longest_road: None,
+        }
     }
 
-    pub async fn turn(&mut self) -> bool{
+    pub async fn turn(&mut self) -> bool {
         for id in 0..NUM_PLAYERS {
             for c in &self.players[id].cards {
                 if *c != Card::Point {
@@ -84,40 +92,40 @@ impl Game {
                     break;
                 }
             }
-            self.render().await; 
+            self.render().await;
 
             let d1 = rand::thread_rng().gen_range(1u8..7);
             let d2 = rand::thread_rng().gen_range(1u8..7);
             let roll = (d1, d2);
 
             self.board.roll = roll;
-            println!("Roll: {d1} + {d2} = {}", d1+d2);
+            println!("Roll: {d1} + {d2} = {}", d1 + d2);
             self.render().await;
 
             if d1 + d2 != 7 {
-                self.deal_cards(roll);                
+                self.deal_cards(roll);
             } else {
                 action::knight(id, self).await;
                 self.render().await;
             }
-            
+
             loop {
                 let a = action::take_normal_action(id, self).await;
-    
+
                 if check_win(id, self) {
                     println!("{:?} won!", self.players[id].color);
                     return true;
                 }
-                
+
                 self.render().await;
-    
+
                 if a == Action::EndTurn {
                     break;
                 }
-            }                
+            }
             println!()
         }
-        return false;
+        false
     }
 
     fn deal_cards(&mut self, roll: (u8, u8)) {
@@ -127,7 +135,7 @@ impl Game {
         }
 
         let mut found = 0;
-        for (_, f) in &self.board.faces {
+        for f in self.board.faces.values() {
             if f.roll != d1 + d2 {
                 continue;
             }
@@ -146,7 +154,9 @@ impl Game {
                     SettlementType::City => 2,
                 };
 
-                let res = f.resource_type.expect("Tried to push desert into player's hand?!");
+                let res = f
+                    .resource_type
+                    .expect("Tried to push desert into player's hand?!");
 
                 // We found a resource to push to player p. Ensure that the resource is available in the bank.
                 if self.bank.resources[res as usize] < num {
@@ -157,7 +167,6 @@ impl Game {
                     p.hand[res as usize] += num;
                     self.bank.resources[res as usize] -= num;
                 }
-
             }
 
             found += 1;
@@ -169,7 +178,7 @@ impl Game {
     }
 
     pub fn get_player(&mut self, color: PlayerColor) -> &mut Player {
-        for p in &mut self.players{
+        for p in &mut self.players {
             if p.color == color {
                 return p;
             }
@@ -186,26 +195,26 @@ impl Game {
             // do placement
             let idx = placement::place_initial(i, self, Action::PlaceVillage, None);
             self.render().await;
-    
+
             placement::place_initial(i, self, Action::PlaceRoad, idx);
             self.render().await;
         }
-    
+
         for i in (0..NUM_PLAYERS).rev() {
             // do 2nd placement
             let idx = placement::place_initial(i, self, Action::PlaceVillage, None);
             self.render().await;
-    
+
             placement::place_initial(i, self, Action::PlaceRoad, idx);
             self.render().await;
-    
+
             // give resources
             let idx = idx.unwrap();
-            for (_, face) in &self.board.faces {
+            for face in self.board.faces.values() {
                 for node in &face.nodes {
                     if *node == idx {
                         let res = face.resource_type;
-                        if res == None {
+                        if res.is_none() {
                             continue;
                         }
                         self.players[i].hand[res.unwrap() as usize] += 1;
@@ -222,22 +231,27 @@ fn check_win(player_id: usize, game: &mut Game) -> bool {
         let id = game.get_player(color).id;
         game.scores[id] += 2;
         game.longest_road = Some((color, len));
-    } 
+    }
 
     if let Some((color, size)) = calc_largest_army(game) {
         game.scores[game.get_player(color).id] += 2;
         game.largest_army = Some((color, size));
-    } 
+    }
 
-    if game.scores[player_id] >= 10 { true } else { false }
+    game.scores[player_id] >= 10
 }
 
 fn calc_player_score(p: &Player, board: &Board) -> u8 {
     let mut sum = 0;
 
     for pos in &p.settlements {
-        let s = board.nodes.get(pos).expect("tried to get settlement outside of board?!")
-                                    .settlement.as_ref().expect("player claims ownership of unowned settlement");
+        let s = board
+            .nodes
+            .get(pos)
+            .expect("tried to get settlement outside of board?!")
+            .settlement
+            .as_ref()
+            .expect("player claims ownership of unowned settlement");
         match s.settlement_type {
             SettlementType::Village => sum += 1,
             SettlementType::City => sum += 2,
@@ -255,10 +269,10 @@ fn calc_player_score(p: &Player, board: &Board) -> u8 {
 fn calc_largest_army(game: &Game) -> Option<(PlayerColor, u8)> {
     // note that the color red gets discarded immediately
     let target = game.longest_road.unwrap_or((PlayerColor::Red, 2)).1 + 1;
-    
+
     for p in &game.players {
         if p.knights >= target {
-            return Some((p.color, p.knights))
+            return Some((p.color, p.knights));
         }
     }
     None
@@ -266,7 +280,7 @@ fn calc_largest_army(game: &Game) -> Option<(PlayerColor, u8)> {
 
 fn calc_longest_road(game: &Game) -> Option<(PlayerColor, u8)> {
     let target = game.longest_road.unwrap_or((PlayerColor::Red, 4)).1 + 1;
-    
+
     for p in &game.players {
         for (n1, n2) in &p.roads {
             let l1 = longest_road(p.color, n1, game);
@@ -281,12 +295,12 @@ fn calc_longest_road(game: &Game) -> Option<(PlayerColor, u8)> {
     None
 }
 
-fn longest_road(p: PlayerColor, n: &NodeIdx, game: &Game) -> u8{
+fn longest_road(p: PlayerColor, n: &NodeIdx, game: &Game) -> u8 {
     let mut len = 0;
     let mut visited = vec![];
     let mut queue = VecDeque::<(NodeIdx, u8)>::new();
     queue.push_back((*n, 0));
-    while queue.len() > 0 {
+    while !queue.is_empty() {
         let (n1, depth) = queue.pop_front().unwrap();
         visited.push(n1);
 
@@ -299,14 +313,10 @@ fn longest_road(p: PlayerColor, n: &NodeIdx, game: &Game) -> u8{
             };
 
             if !visited.contains(n2) && col == p {
-                queue.push_back((*n2, depth+1));
+                queue.push_back((*n2, depth + 1));
                 len = depth + 1;
             }
         }
     }
     len
-
 }
-
-
-

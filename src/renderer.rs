@@ -6,7 +6,8 @@ use crate::board::{Board, Resource, SettlementType};
 use crate::face::Face;
 use crate::game::PlayerColor;
 
-const SQ3: f32 = 1.73205080757;
+//const SQ3: f64 = 1.732_050_807_57
+const SQ3: f32 = 1.732_050_8;
 
 const SCREEN_WIDTH: i32 = 800;
 const SCREEN_HEIGHT: i32 = 800;
@@ -15,8 +16,8 @@ const OFFSET_X: f32 = SCREEN_WIDTH as f32 / 2.0 - 100.0;
 const OFFSET_Y: f32 = SCREEN_HEIGHT as f32 / 2.0 - 100.0;
 
 const HEX_RADIUS: f32 = 70.0;
-const HEX_WIDTH: f32 = SQ3/2.0*HEX_RADIUS;
-const HEX_HEIGHT: f32 = 0.75*HEX_RADIUS;
+const HEX_WIDTH: f32 = SQ3 / 2.0 * HEX_RADIUS;
+const HEX_HEIGHT: f32 = 0.75 * HEX_RADIUS;
 const HEX_BORDER_WIDTH: f32 = 10.0;
 
 const VILLAGE_WIDTH: f32 = 15.0;
@@ -40,24 +41,27 @@ pub fn conf() -> Conf {
 }
 
 pub struct Renderer {
-    faces_pos: HashMap<(u8,u8), (f32, f32)>,
-    nodes_pos: HashMap<(u8,u8), (f32, f32)>,
+    faces_pos: HashMap<(u8, u8), (f32, f32)>,
+    nodes_pos: HashMap<(u8, u8), (f32, f32)>,
     font: Option<Font>,
 }
 
 impl Renderer {
-    pub fn new(board: &Board) -> Self{
+    pub fn new(board: &Board) -> Self {
         let mut faces_pos = HashMap::new();
         let mut nodes_pos = HashMap::new();
 
-        let offsets = [0.0, -HEX_WIDTH, -2.0*HEX_WIDTH, -HEX_WIDTH, 0.0];
+        let offsets = [0.0, -HEX_WIDTH, -2.0 * HEX_WIDTH, -HEX_WIDTH, 0.0];
         let xs = [3u8, 4, 5, 4, 3];
         for y in 0u8..5 {
             for x in 0..xs[y as usize] {
-                board.faces.get(&(x,y)).expect("tried to render face outside of board");
+                board
+                    .faces
+                    .get(&(x, y))
+                    .expect("tried to render face outside of board");
 
-                let xx = OFFSET_X + (x as f32 * 2.0*HEX_WIDTH) + offsets[y as usize];
-                let yy = OFFSET_Y + (y as f32 * 2.0*HEX_HEIGHT);
+                let xx = OFFSET_X + (x as f32 * 2.0 * HEX_WIDTH) + offsets[y as usize];
+                let yy = OFFSET_Y + (y as f32 * 2.0 * HEX_HEIGHT);
 
                 faces_pos.insert((x, y), (xx, yy));
             }
@@ -66,64 +70,98 @@ impl Renderer {
         let xs = [7, 9, 11, 11, 9, 7];
         for y in 0u8..6 {
             for x in 0u8..xs[y as usize] {
-                board.nodes.get(&(x,y)).expect("tried to render node outside of board");
+                board
+                    .nodes
+                    .get(&(x, y))
+                    .expect("tried to render node outside of board");
 
                 let (xx, yy) = calc_node_pos((x, y));
-                nodes_pos.insert((x,y), (xx, yy));
+                nodes_pos.insert((x, y), (xx, yy));
             }
         }
 
-        Self { faces_pos, nodes_pos, font: None }
+        Self {
+            faces_pos,
+            nodes_pos,
+            font: None,
+        }
     }
 
     pub async fn initialize_font(&mut self) {
-        let mut font = load_ttf_font("/System/Library/Fonts/Supplemental/Cochin.ttc").await.unwrap();
+        let mut font = load_ttf_font("/System/Library/Fonts/Supplemental/Cochin.ttc")
+            .await
+            .unwrap();
         font.set_filter(FilterMode::Nearest);
         self.font = Some(font);
     }
 
     pub async fn render(&self, board: &Board) {
         clear_background(BLUE);
-    
+
         let xs = [3u8, 4, 5, 4, 3];
         for y in 0u8..5 {
             for x in 0..xs[y as usize] {
-                let face = board.faces.get(&(x as u8,y as u8)).expect("Rendering tile outside board?!");
+                let face = board
+                    .faces
+                    .get(&(x, y))
+                    .expect("Rendering tile outside board?!");
                 let face_color = get_tile_color(face);
-    
-                let (xx, yy) = *self.faces_pos.get(&(x, y)).expect("Face position not pre-calculated?");
+
+                let (xx, yy) = *self
+                    .faces_pos
+                    .get(&(x, y))
+                    .expect("Face position not pre-calculated?");
                 // background/paths
-                draw_hexagon(xx, yy, 
-                    HEX_RADIUS, 0.0, true, 
-                    BLACK, BEIGE);
-    
+                draw_hexagon(xx, yy, HEX_RADIUS, 0.0, true, BLACK, BEIGE);
+
                 // face
-                draw_hexagon(xx, yy, 
-                             HEX_RADIUS-HEX_BORDER_WIDTH, 0.0, true, 
-                             BEIGE, face_color);
-    
+                draw_hexagon(
+                    xx,
+                    yy,
+                    HEX_RADIUS - HEX_BORDER_WIDTH,
+                    0.0,
+                    true,
+                    BEIGE,
+                    face_color,
+                );
+
                 if face.bandit {
-                    draw_circle(xx, yy-30.0, BANDIT_RADIUS, DARKGRAY);
-                    draw_circle_lines(xx, yy-30.0, BANDIT_RADIUS, 3.0, BLACK);
+                    draw_circle(xx, yy - 30.0, BANDIT_RADIUS, DARKGRAY);
+                    draw_circle_lines(xx, yy - 30.0, BANDIT_RADIUS, 3.0, BLACK);
                 }
 
                 // Do not render dice box if we are a seven
                 if face.roll == 7 {
                     continue;
                 }
-    
+
                 // Dice box
                 draw_rectangle(xx - 20.0, yy - 10.0, 40.0, 40.0, Color::from_hex(0xe8e2d1));
                 draw_rectangle_lines(xx - 20.0, yy - 10.0, 40.0, 40.0, 2.0, BLACK);
-    
+
                 // Roll text
                 let text = &face.roll.to_string();
-                let text_color = if face.roll == 6 || face.roll == 8 { RED } else { BLACK };
-                let text_params: TextParams<'_> = TextParams { color: text_color, font_size: 36, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
-                let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
-                
-                draw_text_ex(text, xx-center.x, yy-center.y+5.0, text_params);
-    
+                let text_color = if face.roll == 6 || face.roll == 8 {
+                    RED
+                } else {
+                    BLACK
+                };
+                let text_params: TextParams<'_> = TextParams {
+                    color: text_color,
+                    font_size: 36,
+                    font: Some(self.font.as_ref().unwrap()),
+                    ..Default::default()
+                };
+                let center = get_text_center(
+                    text,
+                    text_params.font,
+                    text_params.font_size,
+                    text_params.font_scale,
+                    text_params.rotation,
+                );
+
+                draw_text_ex(text, xx - center.x, yy - center.y + 5.0, text_params);
+
                 // Roll dots
                 let dots = match face.roll {
                     2 | 12 => ".",
@@ -131,112 +169,214 @@ impl Renderer {
                     4 | 10 => "...",
                     5 | 9 => "....",
                     6 | 8 => ".....",
-                    7 => "", 
+                    7 => "",
                     _ => unreachable!("Invalid roll count!"),
                 };
-    
-                let text_params: TextParams<'_> = TextParams { color: text_color, font_size: 28, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
-                let center = get_text_center(dots, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
-                draw_text_ex(dots, xx-center.x, yy-center.y+22.0, text_params);
-    
+
+                let text_params: TextParams<'_> = TextParams {
+                    color: text_color,
+                    font_size: 28,
+                    font: Some(self.font.as_ref().unwrap()),
+                    ..Default::default()
+                };
+                let center = get_text_center(
+                    dots,
+                    text_params.font,
+                    text_params.font_size,
+                    text_params.font_scale,
+                    text_params.rotation,
+                );
+                draw_text_ex(dots, xx - center.x, yy - center.y + 22.0, text_params);
             }
         } // end tile render
-    
+
         // road rendering
         for e in &board.edges {
             if let Some(road) = e.1.road {
                 let (n1, n2) = e.0;
                 let color = get_player_color(road);
+                let (x1, y1) = *self
+                    .nodes_pos
+                    .get(n1)
+                    .expect("node position not pre-calculated?");
+                let (x2, y2) = *self
+                    .nodes_pos
+                    .get(n2)
+                    .expect("node position not pre-calculated?");
+
+                draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
+                draw_line(x1, y1, x2, y2, ROAD_WIDTH - 4.0, color);
+            }
+
+            /*if generation::HARBOR_LOCATIONS.contains(e.0) {
+                // this is a harbor edge
+                let (n1, n2) = e.0;
                 let (x1, y1) = *self.nodes_pos.get(n1).expect("node position not pre-calculated?");
                 let (x2, y2) = *self.nodes_pos.get(n2).expect("node position not pre-calculated?");
-    
-                draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
-                draw_line(x1, y1, x2, y2, ROAD_WIDTH-4.0, color);
-    
-            }
+
+                draw_rectangle((x1+x2)/2.0, (y1+y2)/2.0, 40.0, 40.0, BROWN);
+                draw_rectangle_lines((x1+x2)/2.0, (y1+y2)/2.0, 40.0, 40.0, 8.0, BLACK);
+
+            }*/
         }
-    
+
         // settlement rendering
         let xs = [7, 9, 11, 11, 9, 7];
         for y in 0u8..6 {
             for x in 0u8..xs[y as usize] {
-                let node = board.nodes.get(&(x,y)).expect("tried to render node outside of board");
+                let node = board
+                    .nodes
+                    .get(&(x, y))
+                    .expect("tried to render node outside of board");
                 if node.settlement.is_none() {
                     continue;
                 }
-    
+
                 let settlement = node.settlement.as_ref().unwrap();
-                let (xx, yy) = *self.nodes_pos.get(&(x,y)).expect("node position not pre-calculated?");
+                let (xx, yy) = *self
+                    .nodes_pos
+                    .get(&(x, y))
+                    .expect("node position not pre-calculated?");
                 let color = get_player_color(settlement.player);
-    
+
                 if settlement.settlement_type == SettlementType::Village {
-                    let v1 = Vec2::new(xx-VILLAGE_WIDTH, yy-VILLAGE_WIDTH);
-                    let v2 = Vec2::new(xx+VILLAGE_WIDTH, yy-VILLAGE_WIDTH);
-                    let v3 = Vec2::new(xx, yy+VILLAGE_WIDTH);
-    
+                    let v1 = Vec2::new(xx - VILLAGE_WIDTH, yy - VILLAGE_WIDTH);
+                    let v2 = Vec2::new(xx + VILLAGE_WIDTH, yy - VILLAGE_WIDTH);
+                    let v3 = Vec2::new(xx, yy + VILLAGE_WIDTH);
+
                     draw_triangle(v1, v2, v3, color);
                     draw_triangle_lines(v1, v2, v3, 4.0, BLACK);
                 } else {
-                    draw_rectangle(xx-CITY_WIDTH, yy-CITY_WIDTH, CITY_WIDTH*2.0, CITY_WIDTH*2.0, color);
-                    draw_rectangle_lines(xx-CITY_WIDTH, yy-CITY_WIDTH, CITY_WIDTH*2.0, CITY_WIDTH*2.0, 4.0, BLACK);
+                    draw_rectangle(
+                        xx - CITY_WIDTH,
+                        yy - CITY_WIDTH,
+                        CITY_WIDTH * 2.0,
+                        CITY_WIDTH * 2.0,
+                        color,
+                    );
+                    draw_rectangle_lines(
+                        xx - CITY_WIDTH,
+                        yy - CITY_WIDTH,
+                        CITY_WIDTH * 2.0,
+                        CITY_WIDTH * 2.0,
+                        4.0,
+                        BLACK,
+                    );
                 }
             }
         } // end settlement rendering
-    
-        // draw dice 
-        draw_rectangle(DICE_LOCATION_X, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, WHITE);
-        draw_rectangle_lines(DICE_LOCATION_X, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, 2.0, BLACK);
-        draw_rectangle(DICE_LOCATION_X + DICE_WIDTH + 20.0, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, WHITE);
-        draw_rectangle_lines(DICE_LOCATION_X + DICE_WIDTH + 20.0, DICE_LOCATION_Y, DICE_WIDTH, DICE_WIDTH, 2.0, BLACK);
-        
-        let (d1, d2) = board.roll;
-        
-        // write roll numbers TODO: replace with dots
-        let text_params = TextParams { color: BLACK, font_size: 36, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
-        let text = &d1.to_string();
-        let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
-        draw_text_ex(text, DICE_LOCATION_X+DICE_WIDTH/2.0-center.x, DICE_LOCATION_Y+DICE_WIDTH/2.0-center.y+5.0, text_params);
 
-        let text_params = TextParams { color: BLACK, font_size: 36, font: Some(&self.font.as_ref().unwrap()), ..Default::default() };
+        // draw dice
+        draw_rectangle(
+            DICE_LOCATION_X,
+            DICE_LOCATION_Y,
+            DICE_WIDTH,
+            DICE_WIDTH,
+            WHITE,
+        );
+        draw_rectangle_lines(
+            DICE_LOCATION_X,
+            DICE_LOCATION_Y,
+            DICE_WIDTH,
+            DICE_WIDTH,
+            2.0,
+            BLACK,
+        );
+        draw_rectangle(
+            DICE_LOCATION_X + DICE_WIDTH + 20.0,
+            DICE_LOCATION_Y,
+            DICE_WIDTH,
+            DICE_WIDTH,
+            WHITE,
+        );
+        draw_rectangle_lines(
+            DICE_LOCATION_X + DICE_WIDTH + 20.0,
+            DICE_LOCATION_Y,
+            DICE_WIDTH,
+            DICE_WIDTH,
+            2.0,
+            BLACK,
+        );
+
+        let (d1, d2) = board.roll;
+
+        let text_params = TextParams {
+            color: BLACK,
+            font_size: 36,
+            font: Some(self.font.as_ref().unwrap()),
+            ..Default::default()
+        };
+        let text = &d1.to_string();
+        let center = get_text_center(
+            text,
+            text_params.font,
+            text_params.font_size,
+            text_params.font_scale,
+            text_params.rotation,
+        );
+        draw_text_ex(
+            text,
+            DICE_LOCATION_X + DICE_WIDTH / 2.0 - center.x,
+            DICE_LOCATION_Y + DICE_WIDTH / 2.0 - center.y + 5.0,
+            text_params,
+        );
+
+        let text_params = TextParams {
+            color: BLACK,
+            font_size: 36,
+            font: Some(self.font.as_ref().unwrap()),
+            ..Default::default()
+        };
         let text = &d2.to_string();
-        let center = get_text_center(text, text_params.font, text_params.font_size, text_params.font_scale, text_params.rotation);
-        draw_text_ex(text, DICE_LOCATION_X+DICE_WIDTH*1.5-center.x+20.0, DICE_LOCATION_Y+DICE_WIDTH/2.0-center.y+5.0, text_params);
+        let center = get_text_center(
+            text,
+            text_params.font,
+            text_params.font_size,
+            text_params.font_scale,
+            text_params.rotation,
+        );
+        draw_text_ex(
+            text,
+            DICE_LOCATION_X + DICE_WIDTH * 1.5 - center.x + 20.0,
+            DICE_LOCATION_Y + DICE_WIDTH / 2.0 - center.y + 5.0,
+            text_params,
+        );
 
         next_frame().await;
-    }   
+    }
 }
 
 fn calc_node_pos(coordinates: (u8, u8)) -> (f32, f32) {
     let (x, y) = coordinates;
 
     let mut xx = OFFSET_X - HEX_WIDTH + HEX_WIDTH * x as f32;
-    let mut yy = OFFSET_Y - HEX_HEIGHT/1.5 + 2.0*HEX_HEIGHT * y as f32;
-    
+    let mut yy = OFFSET_Y - HEX_HEIGHT / 1.5 + 2.0 * HEX_HEIGHT * y as f32;
+
     if y == 1 || y == 4 {
         xx -= HEX_WIDTH;
     }
-    
+
     if y == 2 || y == 3 {
-        xx -= HEX_WIDTH*2.0;
+        xx -= HEX_WIDTH * 2.0;
     }
-    
+
     if x % 2 == 1 {
         if y <= 2 {
-            yy -= HEX_HEIGHT/SQ3
+            yy -= HEX_HEIGHT / SQ3
         } else {
-            yy += HEX_HEIGHT/SQ3
+            yy += HEX_HEIGHT / SQ3
         }
     }
 
     if y > 2 {
-        yy -= HEX_HEIGHT/SQ3;
+        yy -= HEX_HEIGHT / SQ3;
     }
 
     (xx, yy)
 }
 
 fn get_tile_color(face: &Face) -> Color {
-    return match face.resource_type {
+    match face.resource_type {
         Some(Resource::Wood) => DARKGREEN,
         Some(Resource::Brick) => Color::from_hex(0xed705a),
         Some(Resource::Sheep) => GREEN,
@@ -247,12 +387,12 @@ fn get_tile_color(face: &Face) -> Color {
 }
 
 fn get_player_color(player: PlayerColor) -> Color {
-    return match player {
-        PlayerColor::Red => RED, 
+    match player {
+        PlayerColor::Red => RED,
         PlayerColor::Black => BLACK,
         PlayerColor::Blue => DARKBLUE,
         PlayerColor::Green => GREEN,
         PlayerColor::Orange => ORANGE,
         PlayerColor::White => WHITE,
-    };
+    }
 }

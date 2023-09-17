@@ -7,7 +7,7 @@ use crate::node::{NodeIdx, Node, NodeMap};
 use crate::edge::{EdgeIdx, Edge, EdgeMap};
 use crate::board::{Resource, HarborResource, Board};
 
-const HARBOR_LOCATIONS: [EdgeIdx; 9] = [((0,  0), (1,  0)),
+pub const HARBOR_LOCATIONS: [EdgeIdx; 9] = [((0,  0), (1,  0)),
                                         ((3,  1), (4,  1)),
                                         ((7,  1), (8,  1)),
                                         ((0,  1), (0,  2)),
