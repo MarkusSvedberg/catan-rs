@@ -111,12 +111,14 @@ impl Game {
             let roll = (d1, d2);
 
             self.board.roll = roll;
-            println!("Roll: {d1} + {d2} = {}", d1 + d2);
             self.render().await;
+
+            print!("Roll: {} + {} = {}", roll.0, roll.1, roll.0 + roll.1);
 
             if d1 + d2 != 7 {
                 self.deal_cards(roll);
             } else {
+                println!();
                 action::knight(id, self).await;
                 self.render().await;
             }
@@ -142,14 +144,20 @@ impl Game {
 
     fn deal_cards(&mut self, roll: (u8, u8)) {
         let (d1, d2) = roll;
-        if d1 + d2 == 7 {
-            return;
-        }
-
-        let mut found = 0;
+        let mut found = (None, None);
         for f in self.board.faces.values() {
             if f.roll != d1 + d2 {
                 continue;
+            }
+
+            let res = f
+                .resource_type
+                .expect("Tried to push desert into player's hand?!");
+
+            if found.0.is_none() {
+                found.0 = Some(res);
+            } else {
+                found.1 = Some(res);
             }
 
             for n in &f.nodes {
@@ -166,10 +174,6 @@ impl Game {
                     SettlementType::City => 2,
                 };
 
-                let res = f
-                    .resource_type
-                    .expect("Tried to push desert into player's hand?!");
-
                 // We found a resource to push to player p. Ensure that the resource is available in the bank.
                 if self.bank.resources[res as usize] < num {
                     p.hand[res as usize] += self.bank.resources[res as usize];
@@ -181,11 +185,21 @@ impl Game {
                 }
             }
 
-            found += 1;
             // If we have found 2 faces, we know there are no more
-            if found >= 2 {
-                return;
+            if found.1.is_some() {
+                break;
             }
+        }
+
+        let res1 = found.0.unwrap();
+        if let Some(res2) = found.1 {
+            if res1 == res2 {
+                println!(": dealing {res1:?}");
+            } else {
+                println!(": dealing {res1:?} and {res2:?}");
+            }
+        } else {
+            println!(": dealing {res1:?}");
         }
     }
 

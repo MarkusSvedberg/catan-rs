@@ -28,12 +28,18 @@ pub async fn take_preroll_action(player_id: usize, game: &mut Game) -> Action {
     let player = &game.players[player_id];
 
     let mut msg = format!("\n{:?}, your hand contains: ", player.color);
-    for i in 0..5 {
-        if player.hand[i] > 0 {
-            msg += &format!("{} {:?}", player.hand[i], Resource::try_from(i).unwrap());
-            if i != 4 {
-                msg += ", ";
-            }
+
+    let non_zero: Vec<(usize, &u8)> = player
+        .hand
+        .iter()
+        .enumerate()
+        .filter(|(_, res)| **res > 0)
+        .collect();
+
+    for (i, res) in &non_zero {
+        msg += &format!("{} {:?}", res, Resource::try_from(*i).unwrap());
+        if *i != non_zero.len() - 1 {
+            msg += ", ";
         }
     }
     msg += ". You have a development card. Do you want to act before rolling?\n";
@@ -90,7 +96,7 @@ pub async fn take_action(
         A::EndTurn | A::Roll => true,
 
         A::BankTrade => bank_trade(player_id, game),
-        A::PlayerTrade => todo!(),
+        A::PlayerTrade => player_trade(player_id, game),
     };
 
     if a == A::PlayCard && did {
@@ -145,8 +151,14 @@ fn can_do_action(player_id: usize, game: &Game, a: Action) -> bool {
 
             fold(reqs, false, |acc, req| check_materials(player, &req) || acc)
         }
-        //TODO: update when playertrade is implemented
-        Action::PlayerTrade => false, //player.hand.iter().sum::<u8>() > 0,
+        Action::PlayerTrade => {
+            // if we have cards and someone else has cards
+            player.hand.iter().sum::<u8>() > 0
+                && game
+                    .players
+                    .iter()
+                    .any(|p| p.color != player.color && p.hand.iter().sum::<u8>() > 0)
+        }
         Action::EndTurn | Action::Roll => true,
     }
 }
@@ -201,7 +213,7 @@ fn bank_trade(player_id: usize, game: &mut Game) -> bool {
         return false;
     };
 
-    let Some(recieve) = input::get_from_legal(Resource::iter().filter(|r| *r == trade_in),
+    let Some(recieve) = input::get_from_legal(Resource::iter().filter(|r| *r != trade_in),
                                                         &|res: &Resource| game.bank.resources[*res as usize] > 0
                                                                                      && *res != trade_in,
                                                         "Which resource do you want to recieve?\n") else {
@@ -212,6 +224,68 @@ fn bank_trade(player_id: usize, game: &mut Game) -> bool {
 
     player.hand[recieve as usize] += 1;
     player.hand[trade_in as usize] -= prices[trade_in as usize];
+    true
+}
+
+fn player_trade(player_id: usize, game: &mut Game) -> bool {
+    println!("What do you offer?");
+    let mut my_cards = vec![];
+    for i in 0..5 {
+        let num = game.players[player_id].hand[i];
+        for _ in 0..num {
+            my_cards.push(Resource::try_from(i).unwrap());
+        }
+    }
+
+    //TODO: more cards and counteroffers
+    let Some(offer) = input::get_from(my_cards.iter(), "Select a card to offer\n") else {
+        return false;
+    };
+    let Some(recieve) = input::get_from(Resource::iter(), "What do you want to recieve?\n") else {
+        return false;
+    };
+    let mut req = [0u8; 5];
+    req[recieve as usize] = 1;
+
+    let mut other_id = None;
+    let mut was_possible = false;
+    for p in &game.players {
+        if p.color == game.players[player_id].color || !check_materials(p, &req) {
+            continue;
+        }
+
+        was_possible = true;
+
+        let msg = format!(
+            "{:?}, do you accept: Your {recieve:?} for {:?}'s {offer:?}?\n",
+            p.color, game.players[player_id].color
+        );
+
+        let ans = input::get_from(["yes", "no"], &msg)
+            .map(|s| s == "yes")
+            .unwrap_or(false);
+
+        if ans {
+            other_id = Some(p.id);
+            break;
+        }
+    }
+    let Some(other_id) = other_id else {
+        if was_possible {
+            println!("No one accepted the trade.");
+        } else {
+            //TODO: leaks info
+            println!("No one has the resources for that trade");
+        }
+
+        return false
+    };
+
+    game.players[player_id].hand[*offer as usize] -= 1;
+    game.players[player_id].hand[recieve as usize] += 1;
+    game.players[other_id].hand[*offer as usize] += 1;
+    game.players[other_id].hand[recieve as usize] -= 1;
+
     true
 }
 
