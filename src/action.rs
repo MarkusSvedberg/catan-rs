@@ -45,9 +45,7 @@ pub async fn take_normal_action(player_id: usize, game: &mut Game) -> Action {
     let mut actions: Vec<Action> = Action::iter().collect();
     actions.pop(); // The roll action is not available for a standard action
                    // if we are out of development cards, don't offer the option of buying one
-    if !game.bank.cards.is_empty() {
-        actions.remove(6);
-    }
+
     let player = &game.players[player_id];
     let mut msg = format!("\n{:?}, your hand contains: ", player.color);
     for i in 0..5 {
@@ -124,7 +122,7 @@ fn can_do_action(player_id: usize, game: &Game, a: Action) -> bool {
 
         Action::BuyCard => {
             let req = [0, 0, 1, 1, 1];
-            game.bank.cards.is_empty() && check_materials(player, &req)
+            !game.bank.cards.is_empty() && check_materials(player, &req)
         }
         Action::PlayCard => {
             player
@@ -203,7 +201,7 @@ fn bank_trade(player_id: usize, game: &mut Game) -> bool {
         return false;
     };
 
-    let Some(recieve) = input::get_from_legal(Resource::iter(),
+    let Some(recieve) = input::get_from_legal(Resource::iter().filter(|r| *r == trade_in),
                                                         &|res: &Resource| game.bank.resources[*res as usize] > 0
                                                                                      && *res != trade_in,
                                                         "Which resource do you want to recieve?\n") else {
@@ -384,8 +382,8 @@ fn remove_materials(player: &mut Player, bank: &mut Bank, a: Action) {
         Action::PlaceVillage => [1, 1, 1, 0, 1],
         Action::PlaceCity => [0, 0, 0, 3, 2],
         Action::BuyCard => [0, 0, 1, 1, 1],
-        Action::PlayerTrade => todo!(),
-        // TODO: bank_trade removes its own materials. Try to harmonize?
+        // TODO: these remove their own materials. Try to harmonize?
+        Action::PlayerTrade => [0, 0, 0, 0, 0],
         Action::BankTrade => [0, 0, 0, 0, 0],
         _ => [0, 0, 0, 0, 0],
     };

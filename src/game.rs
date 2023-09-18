@@ -252,7 +252,7 @@ fn check_win(player_id: usize, game: &mut Game) -> bool {
     game.scores[player_id] >= 10
 }
 
-fn calc_player_score(p: &Player, board: &Board) -> u8 {
+pub fn calc_player_score(p: &Player, board: &Board) -> u8 {
     let mut sum = 0;
 
     for pos in &p.settlements {
