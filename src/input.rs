@@ -47,6 +47,54 @@ pub fn get_from_n<T: Debug + Copy + Eq + Hash>(
     Some(output)
 }
 
+pub fn get_many_from<T: Debug + Copy + Eq + Hash>(
+    iter: impl IntoIterator<Item = T>,
+    msg: &str,
+) -> Option<Vec<T>> {
+    let mut available: Vec<T> = iter.into_iter().collect();
+    let mut output: Vec<T> = vec![];
+    loop {
+        if available.is_empty() {
+            return Some(output);
+        }
+
+        let Some(r) = get_from(available.iter(), msg) else {
+            if !output.is_empty() {
+                return Some(output)
+            } else {
+                return None
+            }
+        };
+
+        output.push(*r);
+        available.remove(
+            available
+                .iter()
+                .position(|r2| r == r2)
+                .expect("Selected unavailable resource?!"),
+        );
+    }
+}
+
+pub fn get_many_from_replace<T: Debug + Copy + Eq + Hash>(
+    iter: impl IntoIterator<Item = T>,
+    msg: &str,
+) -> Option<Vec<T>> {
+    let available: Vec<T> = iter.into_iter().collect();
+    let mut output: Vec<T> = vec![];
+    loop {
+        let Some(r) = get_from(available.iter(), msg) else {
+            if !output.is_empty() {
+                return Some(output)
+            } else {
+                return None
+            }
+        };
+
+        output.push(*r);
+    }
+}
+
 pub fn get_from_ensure<T: Debug + Copy + Eq + Hash>(
     iter: impl IntoIterator<Item = T>,
     msg: &str,

@@ -96,7 +96,7 @@ pub async fn take_action(
         A::EndTurn | A::Roll => true,
 
         A::BankTrade => bank_trade(player_id, game),
-        A::PlayerTrade => player_trade(player_id, game),
+        A::PlayerTrade => player_trade(player_id, None, game),
     };
 
     if a == A::PlayCard && did {
@@ -227,8 +227,52 @@ fn bank_trade(player_id: usize, game: &mut Game) -> bool {
     true
 }
 
-fn player_trade(player_id: usize, game: &mut Game) -> bool {
-    println!("What do you offer?");
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
+enum TradeResponse {
+    Yes(usize),
+    No(usize),
+    Counter(usize),
+}
+
+impl std::fmt::Debug for TradeResponse {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Yes(_) => write!(f, "Yes")?,
+            Self::No(_) => write!(f, "No")?,
+            Self::Counter(_) => write!(f, "Counter")?,
+        }
+        Ok(())
+    }
+}
+
+struct TradeResponseIterator {
+    variants: Vec<TradeResponse>,
+}
+
+impl TradeResponseIterator {
+    fn new(id: usize) -> Self {
+        TradeResponseIterator {
+            variants: vec![
+                TradeResponse::Counter(id),
+                TradeResponse::No(id),
+                TradeResponse::Yes(id),
+            ],
+        }
+    }
+}
+
+impl Iterator for TradeResponseIterator {
+    type Item = TradeResponse;
+
+    fn next(&mut self) -> Option<Self::Item> {
+        self.variants.pop()
+    }
+}
+
+fn player_trade(player_id: usize, other_id: Option<usize>, game: &mut Game) -> bool {
+    let my_color = game.players[player_id].color;
+
+    println!("{:?}, what do you offer?", my_color);
     let mut my_cards = vec![];
     for i in 0..5 {
         let num = game.players[player_id].hand[i];
@@ -237,56 +281,99 @@ fn player_trade(player_id: usize, game: &mut Game) -> bool {
         }
     }
 
-    //TODO: more cards and counteroffers
-    let Some(offer) = input::get_from(my_cards.iter(), "Select a card to offer\n") else {
+    let Some(offer) = input::get_many_from(my_cards.iter().cloned(), "Select a card to offer (Esc to finish)\n") else {
         return false;
     };
-    let Some(recieve) = input::get_from(Resource::iter(), "What do you want to recieve?\n") else {
+    println!("{:?}, What do you want to recieve?", my_color);
+    let Some(recieve) = input::get_many_from_replace(Resource::iter(), "Select a card to recieve (Esc to finish)\n") else {
         return false;
     };
-    let mut req = [0u8; 5];
-    req[recieve as usize] = 1;
+    let mut ret = [0u8; 5];
+    for res in &offer {
+        ret[*res as usize] += 1;
+    }
 
-    let mut other_id = None;
-    let mut was_possible = false;
-    for p in &game.players {
-        if p.color == game.players[player_id].color || !check_materials(p, &req) {
+    let mut req = [0u8; 5];
+    for res in &recieve {
+        req[*res as usize] += 1;
+    }
+
+    let response = {
+        if let Some(id) = other_id {
+            suggest_trade(player_id, id, ret, req, game)
+        } else {
+            let mut res = TradeResponse::No(0);
+            for p in &game.players {
+                //TODO: leaks info
+                if p.color == game.players[player_id].color || !check_materials(p, &req) {
+                    continue;
+                }
+
+                res = suggest_trade(player_id, p.id, ret, req, game);
+                match res {
+                    TradeResponse::No(_) => (),
+                    _ => break,
+                }
+            }
+            res
+        }
+    };
+
+    let id = match response {
+        TradeResponse::Yes(id) => id,
+        TradeResponse::No(_) => {
+            println!("No one accepted the trade.");
+            return false;
+        }
+        TradeResponse::Counter(id) => return player_trade(id, Some(player_id), game),
+    };
+
+    for res in offer {
+        game.players[player_id].hand[res as usize] -= 1;
+        game.players[id].hand[res as usize] += 1;
+    }
+
+    for res in recieve {
+        game.players[player_id].hand[res as usize] += 1;
+        game.players[id].hand[res as usize] -= 1;
+    }
+
+    true
+}
+
+fn suggest_trade(
+    player_id: usize,
+    other_id: usize,
+    ret: [u8; 5],
+    req: [u8; 5],
+    game: &Game,
+) -> TradeResponse {
+    let mut msg = format!("{:?}, do you accept: Your ", game.players[other_id].color);
+    for (i, res) in req.iter().enumerate() {
+        if *res == 0 {
             continue;
         }
 
-        was_possible = true;
-
-        let msg = format!(
-            "{:?}, do you accept: Your {recieve:?} for {:?}'s {offer:?}?\n",
-            p.color, game.players[player_id].color
-        );
-
-        let ans = input::get_from(["yes", "no"], &msg)
-            .map(|s| s == "yes")
-            .unwrap_or(false);
-
-        if ans {
-            other_id = Some(p.id);
-            break;
+        msg += &format!("{} {:?}", *res, Resource::try_from(i).unwrap());
+        if i != req.iter().count() {
+            msg += ", ";
         }
     }
-    let Some(other_id) = other_id else {
-        if was_possible {
-            println!("No one accepted the trade.");
-        } else {
-            //TODO: leaks info
-            println!("No one has the resources for that trade");
+    msg += &format!("for {:?}'s ", game.players[player_id].color);
+    for (i, res) in ret.iter().enumerate() {
+        if *res == 0 {
+            continue;
         }
 
-        return false
-    };
+        msg += &format!("{} {:?}", *res, Resource::try_from(i).unwrap());
+        if i != ret.iter().count() {
+            msg += ", ";
+        }
+    }
+    msg += "?\n";
 
-    game.players[player_id].hand[*offer as usize] -= 1;
-    game.players[player_id].hand[recieve as usize] += 1;
-    game.players[other_id].hand[*offer as usize] += 1;
-    game.players[other_id].hand[recieve as usize] -= 1;
-
-    true
+    input::get_from(TradeResponseIterator::new(other_id), &msg)
+        .unwrap_or(TradeResponse::No(other_id))
 }
 
 async fn play_card(player_id: usize, game: &mut Game) -> bool {

@@ -47,6 +47,8 @@ pub struct Player {
     pub knights: u8,
 }
 
+//TODO: Implement std::fmt::display for hand=[u8; 5]
+
 impl Player {
     pub fn new(id: usize, color: PlayerColor) -> Self {
         Player {
