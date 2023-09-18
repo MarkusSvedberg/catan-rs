@@ -9,13 +9,29 @@ mod node;
 mod placement;
 mod renderer;
 
+use std::env;
 use std::iter::zip;
 
 use itertools::Itertools;
 use renderer::conf;
 #[macroquad::main(conf)]
 async fn main() {
-    let mut game = game::Game::new().await;
+    let mut args = env::args();
+    let num_players = {
+        args.next(); //program name
+        if args.len() == 0 {
+            4
+        } else if args.len() == 1 {
+            args.next()
+                .unwrap()
+                .parse::<usize>()
+                .expect("USAGE: ./catan <number of players>")
+        } else {
+            panic!("Too many arguments passed")
+        }
+    };
+
+    let mut game = game::Game::new(num_players).await;
     game.render().await;
     game.setup().await;
 

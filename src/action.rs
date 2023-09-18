@@ -7,7 +7,7 @@ use strum::{EnumIter, IntoEnumIterator};
 use crate::board::HarborResource;
 use crate::board::Resource;
 use crate::face::FaceIdx;
-use crate::game::{Bank, Card, Game, Player, PlayerColor, NUM_PLAYERS};
+use crate::game::{Bank, Card, Game, Player, PlayerColor};
 use crate::input;
 use crate::placement;
 
@@ -411,7 +411,7 @@ fn monopoly(player_id: usize, game: &mut Game) {
     let Some(res) = input::get_from(Resource::iter(),
                                          "Select your resource: \n") else { return };
 
-    for i in 0..NUM_PLAYERS {
+    for i in 0..game.num_players {
         if i == player_id {
             continue;
         }

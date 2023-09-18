@@ -55,12 +55,11 @@ impl Player {
     }
 }
 
-pub const NUM_PLAYERS: usize = 2;
-
 pub struct Game {
     pub board: Board,
+    pub num_players: usize,
     pub players: Vec<Player>,
-    pub scores: [u8; NUM_PLAYERS],
+    pub scores: Vec<u8>,
     pub renderer: Renderer,
     pub bank: Bank,
     pub longest_road: Option<(PlayerColor, u8)>,
@@ -73,9 +72,9 @@ pub struct Bank {
 }
 
 impl Game {
-    pub async fn new() -> Self {
-        let players = generation::generate_players(NUM_PLAYERS);
-        let scores = [0u8; NUM_PLAYERS];
+    pub async fn new(num_players: usize) -> Self {
+        let players = generation::generate_players(num_players);
+        let scores = vec![0u8; num_players];
 
         let board = generation::generate_board();
         let mut renderer = Renderer::new(&board);
@@ -86,6 +85,7 @@ impl Game {
         let bank = generation::generate_bank();
 
         Self {
+            num_players,
             board,
             players,
             scores,
@@ -97,7 +97,7 @@ impl Game {
     }
 
     pub async fn turn(&mut self) -> bool {
-        for id in 0..NUM_PLAYERS {
+        for id in 0..self.num_players {
             for c in &self.players[id].cards {
                 if *c != Card::Point {
                     action::take_preroll_action(id, self).await;
@@ -217,7 +217,7 @@ impl Game {
     }
 
     pub async fn setup(&mut self) {
-        for i in 0..NUM_PLAYERS {
+        for i in 0..self.num_players {
             // do placement
             let idx = placement::place_initial_village(i, self);
             self.render().await;
@@ -226,7 +226,7 @@ impl Game {
             self.render().await;
         }
 
-        for i in (0..NUM_PLAYERS).rev() {
+        for i in (0..self.num_players).rev() {
             // do 2nd placement
             let idx = placement::place_initial_village(i, self);
             self.render().await;
@@ -259,7 +259,8 @@ fn check_win(player_id: usize, game: &mut Game) -> bool {
     }
 
     if let Some((color, size)) = calc_largest_army(game) {
-        game.scores[game.get_player(color).id] += 2;
+        let id = game.get_player(color).id;
+        game.scores[id] += 2;
         game.largest_army = Some((color, size));
     }
 
