@@ -1,5 +1,7 @@
 use std::collections::{HashSet, VecDeque};
+use std::iter::zip;
 
+use itertools::Itertools;
 use rand::Rng;
 use strum::EnumIter;
 
@@ -96,7 +98,26 @@ impl Game {
         }
     }
 
-    pub async fn turn(&mut self) -> bool {
+    pub async fn turn(&mut self, turn_count: usize) -> bool {
+        let scores = self
+            .players
+            .iter()
+            .map(|p| calc_player_score(p, &self.board))
+            .sorted()
+            .rev()
+            .collect_vec();
+        let mut score_msg = String::from("Scores: ");
+        for (i, (p, s)) in zip(&self.players, &scores).enumerate() {
+            score_msg += &format!("{:?}: {}", p.color, *s);
+            if i != scores.len() - 1 {
+                score_msg += ", ";
+            }
+        }
+
+        println!("------------------ TURN {turn_count} ---------------------------");
+        println!("{score_msg}");
+        println!("------------------------------------------------------");
+
         for id in 0..self.num_players {
             for c in &self.players[id].cards {
                 if *c != Card::Point {
