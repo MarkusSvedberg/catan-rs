@@ -205,25 +205,6 @@ impl Renderer {
             }
         } // end tile render
 
-        // road rendering
-        for e in &board.edges {
-            if let Some(road) = e.1.road {
-                let (n1, n2) = e.0;
-                let color = get_player_color(road);
-                let (x1, y1) = *self
-                    .nodes_pos
-                    .get(n1)
-                    .expect("node position not pre-calculated?");
-                let (x2, y2) = *self
-                    .nodes_pos
-                    .get(n2)
-                    .expect("node position not pre-calculated?");
-
-                draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
-                draw_line(x1, y1, x2, y2, ROAD_WIDTH - 4.0, color);
-            }
-        }
-
         // harbor rendering
         for (i, e) in HARBOR_LOCATIONS.iter().enumerate() {
             let (n1, n2) = board.get_edge(e.0, e.1).expect("Harbor not on board?!");
@@ -315,6 +296,25 @@ impl Renderer {
                 rect_center_y - center.y + 8.0,
                 text_params,
             );
+        }
+
+        // road rendering
+        for e in &board.edges {
+            if let Some(road) = e.1.road {
+                let (n1, n2) = e.0;
+                let color = get_player_color(road);
+                let (x1, y1) = *self
+                    .nodes_pos
+                    .get(n1)
+                    .expect("node position not pre-calculated?");
+                let (x2, y2) = *self
+                    .nodes_pos
+                    .get(n2)
+                    .expect("node position not pre-calculated?");
+
+                draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
+                draw_line(x1, y1, x2, y2, ROAD_WIDTH - 4.0, color);
+            }
         }
 
         // settlement rendering
