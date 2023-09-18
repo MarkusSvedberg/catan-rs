@@ -2,9 +2,10 @@ use std::collections::HashMap;
 
 use macroquad::prelude::*;
 
-use crate::board::{Board, Resource, SettlementType};
+use crate::board::{Board, HarborResource, Resource, SettlementType};
 use crate::face::Face;
 use crate::game::PlayerColor;
+use crate::generation::HARBOR_LOCATIONS;
 
 //const SQ3: f64 = 1.732_050_807_57
 const SQ3: f32 = 1.732_050_8;
@@ -12,13 +13,13 @@ const SQ3: f32 = 1.732_050_8;
 const SCREEN_WIDTH: i32 = 800;
 const SCREEN_HEIGHT: i32 = 800;
 
-const OFFSET_X: f32 = SCREEN_WIDTH as f32 / 2.0 - 100.0;
-const OFFSET_Y: f32 = SCREEN_HEIGHT as f32 / 2.0 - 100.0;
-
 const HEX_RADIUS: f32 = 70.0;
 const HEX_WIDTH: f32 = SQ3 / 2.0 * HEX_RADIUS;
 const HEX_HEIGHT: f32 = 0.75 * HEX_RADIUS;
 const HEX_BORDER_WIDTH: f32 = 10.0;
+
+const OFFSET_X: f32 = SCREEN_WIDTH as f32 / 2.0 - HEX_WIDTH * 2.0;
+const OFFSET_Y: f32 = SCREEN_HEIGHT as f32 / 2.0 - HEX_HEIGHT * 4.0;
 
 const VILLAGE_WIDTH: f32 = 15.0;
 const CITY_WIDTH: f32 = 15.0;
@@ -29,6 +30,20 @@ const BANDIT_RADIUS: f32 = 15.0;
 const DICE_LOCATION_X: f32 = 50.0;
 const DICE_LOCATION_Y: f32 = SCREEN_HEIGHT as f32 - 100.0;
 const DICE_WIDTH: f32 = 60.0;
+
+const HARBOR_WIDTH: f32 = 40.0;
+
+const HARBOR_OFFSETS: [(f32, f32); 9] = [
+    (-HEX_WIDTH + HARBOR_WIDTH / 2.0, -HEX_HEIGHT),
+    (0.0, -HEX_HEIGHT),
+    (0.0, -HEX_HEIGHT),
+    (HEX_WIDTH - HARBOR_WIDTH, -HARBOR_WIDTH / 2.0),
+    (0.0, 0.0),
+    (0.0, HEX_HEIGHT - HARBOR_WIDTH),
+    (-HEX_WIDTH + HARBOR_WIDTH / 2.0, HEX_HEIGHT - HARBOR_WIDTH),
+    (-HEX_WIDTH, -HARBOR_WIDTH / 2.0),
+    (-HEX_WIDTH, -HARBOR_WIDTH / 2.0),
+];
 
 pub fn conf() -> Conf {
     Conf {
@@ -207,17 +222,99 @@ impl Renderer {
                 draw_line(x1, y1, x2, y2, ROAD_WIDTH, BLACK);
                 draw_line(x1, y1, x2, y2, ROAD_WIDTH - 4.0, color);
             }
+        }
 
-            /*if generation::HARBOR_LOCATIONS.contains(e.0) {
-                // this is a harbor edge
-                let (n1, n2) = e.0;
-                let (x1, y1) = *self.nodes_pos.get(n1).expect("node position not pre-calculated?");
-                let (x2, y2) = *self.nodes_pos.get(n2).expect("node position not pre-calculated?");
+        // harbor rendering
+        for (i, e) in HARBOR_LOCATIONS.iter().enumerate() {
+            let (n1, n2) = board.get_edge(e.0, e.1).expect("Harbor not on board?!");
+            let resource = board
+                .nodes
+                .get(&n1)
+                .unwrap()
+                .harbor
+                .expect("No resource in harbor?");
 
-                draw_rectangle((x1+x2)/2.0, (y1+y2)/2.0, 40.0, 40.0, BROWN);
-                draw_rectangle_lines((x1+x2)/2.0, (y1+y2)/2.0, 40.0, 40.0, 8.0, BLACK);
+            let (x1, y1) = *self
+                .nodes_pos
+                .get(&n1)
+                .expect("node position not pre-calculated?");
+            let (x2, y2) = *self
+                .nodes_pos
+                .get(&n2)
+                .expect("node position not pre-calculated?");
 
-            }*/
+            let (offset_x, offset_y) = HARBOR_OFFSETS[i];
+            let rect_pos_x = (x1 + x2) / 2.0 + offset_x;
+            let rect_pos_y = (y1 + y2) / 2.0 + offset_y;
+            let rect_center_x = rect_pos_x + HARBOR_WIDTH / 2.0;
+            let rect_center_y = rect_pos_y + HARBOR_WIDTH / 2.0;
+
+            draw_line(rect_center_x, rect_center_y, x1, y1, ROAD_WIDTH, BROWN);
+            draw_line(rect_center_x, rect_center_y, x2, y2, ROAD_WIDTH, BROWN);
+
+            draw_rectangle(rect_pos_x, rect_pos_y, HARBOR_WIDTH, HARBOR_WIDTH, BROWN);
+            draw_rectangle_lines(
+                rect_pos_x,
+                rect_pos_y,
+                HARBOR_WIDTH,
+                HARBOR_WIDTH,
+                2.0,
+                BLACK,
+            );
+
+            let res_text = match resource {
+                HarborResource::Resource(Resource::Wood) => "Wo",
+                HarborResource::Resource(Resource::Brick) => "Br",
+                HarborResource::Resource(Resource::Sheep) => "Sh",
+                HarborResource::Resource(Resource::Ore) => "Or",
+                HarborResource::Resource(Resource::Wheat) => "Wh",
+                HarborResource::Wildcard => "?",
+            };
+
+            let num_text = match resource {
+                HarborResource::Resource(_) => "2:1",
+                HarborResource::Wildcard => "3:1",
+            };
+
+            let text_params: TextParams<'_> = TextParams {
+                color: BLACK,
+                font_size: 24,
+                font: Some(self.font.as_ref().unwrap()),
+                ..Default::default()
+            };
+            let center = get_text_center(
+                res_text,
+                text_params.font,
+                text_params.font_size,
+                text_params.font_scale,
+                text_params.rotation,
+            );
+            draw_text_ex(
+                res_text,
+                rect_center_x - center.x,
+                rect_center_y - center.y - 10.0,
+                text_params,
+            );
+
+            let text_params: TextParams<'_> = TextParams {
+                color: BLACK,
+                font_size: 18,
+                font: Some(self.font.as_ref().unwrap()),
+                ..Default::default()
+            };
+            let center = get_text_center(
+                num_text,
+                text_params.font,
+                text_params.font_size,
+                text_params.font_scale,
+                text_params.rotation,
+            );
+            draw_text_ex(
+                num_text,
+                rect_center_x - center.x,
+                rect_center_y - center.y + 8.0,
+                text_params,
+            );
         }
 
         // settlement rendering

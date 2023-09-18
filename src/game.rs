@@ -193,23 +193,22 @@ impl Game {
     pub async fn setup(&mut self) {
         for i in 0..NUM_PLAYERS {
             // do placement
-            let idx = placement::place_initial(i, self, Action::PlaceVillage, None);
+            let idx = placement::place_initial_village(i, self);
             self.render().await;
 
-            placement::place_initial(i, self, Action::PlaceRoad, idx);
+            placement::place_initial_road(i, self, idx);
             self.render().await;
         }
 
         for i in (0..NUM_PLAYERS).rev() {
             // do 2nd placement
-            let idx = placement::place_initial(i, self, Action::PlaceVillage, None);
+            let idx = placement::place_initial_village(i, self);
             self.render().await;
 
-            placement::place_initial(i, self, Action::PlaceRoad, idx);
+            placement::place_initial_road(i, self, idx);
             self.render().await;
 
             // give resources
-            let idx = idx.unwrap();
             for face in self.board.faces.values() {
                 for node in &face.nodes {
                     if *node == idx {

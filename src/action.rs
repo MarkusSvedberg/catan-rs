@@ -72,7 +72,7 @@ pub async fn take_action(actions: impl IntoIterator<Item = Action>, player_id: u
     use Action as A;
     let did = match a {
         A::PlaceRoad | A::PlaceVillage | A::PlaceCity => placement::place(player_id, game, a),
-        A::BuyCard           => draw_card(player_id, game),
+        A::BuyCard           => { draw_card(player_id, game); true},
         A::PlayCard          => play_card(player_id, game).await,
         A::EndTurn | A::Roll => true,
 
@@ -115,7 +115,9 @@ fn can_do_action(player: &Player, game: &Game, a: Action) -> bool{
         Action::PlaceRoad => {
             let req = [1, 1, 0, 0, 0];
 
-            //TODO: check if there are valid spots
+            if !placement::can_place_road(player, &game.board) {
+                return false;
+            }
             check_materials(player, &req)
         }
 
@@ -205,11 +207,10 @@ async fn play_card(player_id: usize, game: &mut Game) -> bool {
     true
 }
 
-fn draw_card(player_id: usize, game: &mut Game) -> bool{
+fn draw_card(player_id: usize, game: &mut Game) {
     let card = game.bank.cards.pop().unwrap();
     game.players[player_id].cards.push(card);
     println!("Bought {card:?}!");
-    true
 }
 
 pub async fn knight(player_id: usize, game: &mut Game) {
@@ -335,7 +336,7 @@ fn remove_materials(player: &mut Player, bank: &mut Bank, a: Action) {
         Action::PlaceVillage => [1, 1, 1, 0, 1],
         Action::PlaceCity => [0, 0, 0, 3, 2],
         Action::BuyCard => [0, 0, 1, 1, 1],
-        Action::PlayerTrade => unimplemented!(),
+        Action::PlayerTrade => todo!(),
         // TODO: bank_trade removes its own materials. Try to harmonize?
         Action::BankTrade => [0, 0, 0, 0, 0],
         _ => [0, 0, 0, 0, 0], 
