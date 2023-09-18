@@ -68,7 +68,13 @@ fn parse_place_road(
     board: &mut Board,
     initial: Option<NodeIdx>,
 ) -> Result<(), PlacementError> {
-    let n1: NodeIdx = initial.unwrap_or(get_legal_node("road location 1", p, board)?);
+    let n1 = {
+        if let Some(pos) = initial {
+            pos
+        } else {
+            get_legal_node("road location 1", p, board)?
+        }
+    };
     let n2: NodeIdx = get_legal_node("road location 2", p, board)?;
 
     let edgeidx: EdgeIdx = valid_road_spot(n1, n2, p, board)?;
@@ -97,9 +103,53 @@ fn valid_road_spot(
     }
 }
 
+fn valid_village_spot(
+    node: NodeIdx,
+    p: &Player,
+    board: &Board,
+    initial: bool,
+) -> Result<NodeIdx, PlacementError> {
+    if !owns_roads(node, p, board) && !initial {
+        return Err(PlacementError::NotOwner);
+    }
+
+    for other in &board.nodes.get(&node).unwrap().neighbours {
+        if board.nodes.get(other).unwrap().settlement.is_some() {
+            return Err(PlacementError::TooClose);
+        }
+    }
+
+    let node = board.nodes.get(&node).unwrap();
+    if node.settlement.is_some() {
+        Err(PlacementError::Occupied)
+    } else {
+        Ok(node.index)
+    }
+}
+
 pub fn can_place_road(p: &Player, board: &Board) -> bool {
-    for (n1, n2) in board.edges.keys() {
-        if valid_road_spot(*n1, *n2, p, board).is_ok() {
+    board
+        .edges
+        .keys()
+        .any(|(n1, n2)| valid_road_spot(*n1, *n2, p, board).is_ok())
+}
+
+pub fn can_place_village(p: &Player, board: &Board) -> bool {
+    board
+        .nodes
+        .keys()
+        .any(|node| valid_village_spot(*node, p, board, false).is_ok())
+}
+
+pub fn can_place_city(p: &Player, board: &Board) -> bool {
+    for node in &p.settlements {
+        let s = board
+            .nodes
+            .get(node)
+            .expect("Player claimed illegal node?!")
+            .settlement
+            .as_ref();
+        if s.is_some_and(|st| st.settlement_type == SettlementType::Village) {
             return true;
         }
     }
@@ -111,22 +161,14 @@ fn try_place_village(
     board: &mut Board,
     initial: bool,
 ) -> Result<NodeIdx, PlacementError> {
-    let node = get_legal_node("village location", p, board)?;
-
-    if !owns_roads(node, p, board) && !initial {
-        return Err(PlacementError::NotOwner);
-    }
-
-    for other in &board.nodes.get(&node).unwrap().neighbours {
-        if board.nodes.get(other).unwrap().settlement.is_some() {
-            return Err(PlacementError::TooClose);
-        }
-    }
+    let node = valid_village_spot(
+        get_legal_node("village location", p, board)?,
+        p,
+        board,
+        initial,
+    )?;
 
     let node = board.nodes.get_mut(&node).unwrap();
-    if node.settlement.is_none() {
-        return Err(PlacementError::Occupied);
-    }
 
     node.settlement = Some(Settlement {
         settlement_type: SettlementType::Village,
@@ -135,6 +177,11 @@ fn try_place_village(
     });
 
     p.settlements.push(node.index);
+
+    if let Some(res) = node.harbor {
+        p.harbors.insert(res);
+    }
+
     Ok(node.index)
 }
 

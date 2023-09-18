@@ -45,10 +45,19 @@ impl TryFrom<usize> for Resource {
     type Error = ();
 }
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq, Hash)]
 pub enum HarborResource {
     Resource(Resource),
     Wildcard,
+}
+
+impl Debug for HarborResource {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            HarborResource::Resource(res) => write!(f, "2:1 {res:?} port"),
+            HarborResource::Wildcard => write!(f, "3:1 port"),
+        }
+    }
 }
 
 pub struct Board {

@@ -1,4 +1,4 @@
-use std::collections::VecDeque;
+use std::collections::{HashSet, VecDeque};
 
 use rand::Rng;
 use strum::EnumIter;
@@ -7,13 +7,14 @@ use crate::{generation, placement};
 
 use crate::action::{self, Action};
 
-use crate::board::{Board, SettlementType};
+use crate::board::{Board, HarborResource, SettlementType};
 use crate::edge::EdgeIdx;
 use crate::node::NodeIdx;
 use crate::renderer::Renderer;
 
-#[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq, Hash)]
+#[derive(Debug, Clone, Copy, EnumIter, PartialEq, Eq, Hash, Default)]
 pub enum PlayerColor {
+    #[default]
     Red,
     Blue,
     Orange,
@@ -31,7 +32,7 @@ pub enum Card {
     YearOfPlenty,
 }
 
-#[derive(Debug)]
+#[derive(Debug, Default)]
 pub struct Player {
     pub id: usize,
 
@@ -40,7 +41,18 @@ pub struct Player {
     pub cards: Vec<Card>,
     pub roads: Vec<EdgeIdx>,
     pub settlements: Vec<NodeIdx>,
+    pub harbors: HashSet<HarborResource>,
     pub knights: u8,
+}
+
+impl Player {
+    pub fn new(id: usize, color: PlayerColor) -> Self {
+        Player {
+            id,
+            color,
+            ..Default::default()
+        }
+    }
 }
 
 pub const NUM_PLAYERS: usize = 2;
