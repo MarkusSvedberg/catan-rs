@@ -7,6 +7,7 @@ use strum::{EnumIter, IntoEnumIterator};
 use crate::board::HarborResource;
 use crate::board::Resource;
 use crate::face::FaceIdx;
+use crate::game::print_hand;
 use crate::game::{Bank, Card, Game, Player, PlayerColor};
 use crate::input;
 use crate::placement;
@@ -27,22 +28,11 @@ pub enum Action {
 pub async fn take_preroll_action(player_id: usize, game: &mut Game) -> Action {
     let player = &game.players[player_id];
 
-    let mut msg = format!("\n{:?}, your hand contains: ", player.color);
-
-    let non_zero: Vec<(usize, &u8)> = player
-        .hand
-        .iter()
-        .enumerate()
-        .filter(|(_, res)| **res > 0)
-        .collect();
-
-    for (i, res) in &non_zero {
-        msg += &format!("{} {:?}", res, Resource::try_from(*i).unwrap());
-        if *i != non_zero.len() - 1 {
-            msg += ", ";
-        }
-    }
-    msg += ". You have a development card. Do you want to act before rolling?\n";
+    let msg = format!(
+        "\n{:?}, your hand contains: {}. You have a development card. Do you want to act before rolling?\n", 
+        player.color, 
+        print_hand(player.hand)
+    );
 
     take_action([Action::PlayCard, Action::Roll], player_id, game, &msg).await
 }
@@ -53,13 +43,11 @@ pub async fn take_normal_action(player_id: usize, game: &mut Game) -> Action {
                    // if we are out of development cards, don't offer the option of buying one
 
     let player = &game.players[player_id];
-    let mut msg = format!("\n{:?}, your hand contains: ", player.color);
-    for i in 0..5 {
-        if player.hand[i] > 0 {
-            msg += &format!("{} {:?}, ", player.hand[i], Resource::try_from(i).unwrap());
-        }
-    }
-    msg += "enter your action:\n";
+    let msg = format!(
+        "\n{:?}, your hand contains: {}. Enter your action:\n",
+        player.color,
+        print_hand(player.hand)
+    );
 
     // filter actions that we can't do
     let possible_actions = actions
@@ -99,11 +87,17 @@ pub async fn take_action(
         A::PlayerTrade => player_trade(player_id, None, game),
     };
 
-    if a == A::PlayCard && did {
-        game.players[player_id].knights += 1;
-    }
-
     if did {
+        match a {
+            A::PlaceRoad => println!("Road placed!"),
+            A::PlaceVillage => println!("Village placed!"),
+            A::PlaceCity => println!("City placed!"),
+            A::BuyCard => println!("Card bought!"),
+            A::PlayCard => println!("Card played!"),
+            A::BankTrade => println!("Bank trade complete!"),
+            A::PlayerTrade => println!("Player trade complete!"),
+            _ => (),
+        }
         remove_materials(&mut game.players[player_id], &mut game.bank, a);
     }
 
@@ -272,7 +266,16 @@ impl Iterator for TradeResponseIterator {
 fn player_trade(player_id: usize, other_id: Option<usize>, game: &mut Game) -> bool {
     let my_color = game.players[player_id].color;
 
-    println!("{:?}, what do you offer?", my_color);
+    println!("{:?}, you have {}. What do you want to recieve?", my_color, print_hand(game.players[player_id].hand));
+    let Some(recieve) = input::get_many_from_replace(Resource::iter(), "Select a card to recieve (Esc to finish)\n") else {
+        return false;
+    };
+
+    let mut req = [0u8; 5];
+    for res in &recieve {
+        req[*res as usize] += 1;
+    }
+
     let mut my_cards = vec![];
     for i in 0..5 {
         let num = game.players[player_id].hand[i];
@@ -280,22 +283,14 @@ fn player_trade(player_id: usize, other_id: Option<usize>, game: &mut Game) -> b
             my_cards.push(Resource::try_from(i).unwrap());
         }
     }
-
+    
+    println!("{:?}, you have {}. What do you offer?", my_color, print_hand(game.players[player_id].hand));
     let Some(offer) = input::get_many_from(my_cards.iter().cloned(), "Select a card to offer (Esc to finish)\n") else {
-        return false;
-    };
-    println!("{:?}, What do you want to recieve?", my_color);
-    let Some(recieve) = input::get_many_from_replace(Resource::iter(), "Select a card to recieve (Esc to finish)\n") else {
         return false;
     };
     let mut ret = [0u8; 5];
     for res in &offer {
         ret[*res as usize] += 1;
-    }
-
-    let mut req = [0u8; 5];
-    for res in &recieve {
-        req[*res as usize] += 1;
     }
 
     let response = {
@@ -304,8 +299,7 @@ fn player_trade(player_id: usize, other_id: Option<usize>, game: &mut Game) -> b
         } else {
             let mut res = TradeResponse::No(0);
             for p in &game.players {
-                //TODO: leaks info
-                if p.color == game.players[player_id].color || !check_materials(p, &req) {
+                if p.color == game.players[player_id].color {
                     continue;
                 }
 
@@ -348,29 +342,14 @@ fn suggest_trade(
     req: [u8; 5],
     game: &Game,
 ) -> TradeResponse {
-    let mut msg = format!("{:?}, do you accept: Your ", game.players[other_id].color);
-    for (i, res) in req.iter().enumerate() {
-        if *res == 0 {
-            continue;
-        }
-
-        msg += &format!("{} {:?}", *res, Resource::try_from(i).unwrap());
-        if i != req.iter().count() {
-            msg += ", ";
-        }
-    }
-    msg += &format!("for {:?}'s ", game.players[player_id].color);
-    for (i, res) in ret.iter().enumerate() {
-        if *res == 0 {
-            continue;
-        }
-
-        msg += &format!("{} {:?}", *res, Resource::try_from(i).unwrap());
-        if i != ret.iter().count() {
-            msg += ", ";
-        }
-    }
-    msg += "?\n";
+    let msg = format!(
+        "{:?}, you have {} currently. Do you want to trade your {} for {:?}'s {}?\n", 
+        game.players[other_id].color, 
+        print_hand(game.players[other_id].hand),
+        print_hand(req),
+        game.players[player_id].color, 
+        print_hand(ret), 
+    );
 
     input::get_from(TradeResponseIterator::new(other_id), &msg)
         .unwrap_or(TradeResponse::No(other_id))
@@ -478,6 +457,7 @@ pub async fn knight(player_id: usize, game: &mut Game) {
     let res = nonzero[rand::thread_rng().gen_range(0..nonzero.len())];
     other.hand[res] -= 1;
     game.players[player_id].hand[res] += 1;
+    game.players[player_id].knights += 1;
 
     println!("Stole 1 {:?}!", Resource::try_from(res).unwrap());
 }

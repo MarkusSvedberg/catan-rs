@@ -9,7 +9,7 @@ use crate::{generation, placement};
 
 use crate::action::{self, Action};
 
-use crate::board::{Board, HarborResource, SettlementType};
+use crate::board::{Board, HarborResource, Resource, SettlementType};
 use crate::edge::EdgeIdx;
 use crate::node::NodeIdx;
 use crate::renderer::Renderer;
@@ -47,7 +47,26 @@ pub struct Player {
     pub knights: u8,
 }
 
-//TODO: Implement std::fmt::display for hand=[u8; 5]
+pub fn print_hand(hand: [u8; 5]) -> String {
+    let mut s = String::from("");
+    let non_zero = hand
+        .iter()
+        .enumerate()
+        .filter(|(_, r)| **r > 0)
+        .collect_vec();
+
+    if non_zero.is_empty() {
+        return String::from("nothing");
+    }
+
+    for (i, (j, res)) in non_zero.iter().enumerate() {
+        s += &format!("{} {:?}", **res, Resource::try_from(*j).unwrap());
+        if i != non_zero.len() - 1 {
+            s += ", "
+        }
+    }
+    s
+}
 
 impl Player {
     pub fn new(id: usize, color: PlayerColor) -> Self {
