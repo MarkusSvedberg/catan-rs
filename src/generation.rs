@@ -2,9 +2,10 @@ use std::collections::{HashMap, HashSet};
 
 use crate::board::{Board, HarborResource, Resource};
 use crate::edge::{Edge, EdgeIdx, EdgeMap};
-use crate::face::{Face, FaceIdx, FaceMap};
+use crate::face::{neighbour, Face, FaceIdx, FaceMap};
 use crate::game::{Bank, Card, Player, PlayerColor};
 use crate::node::{Node, NodeIdx, NodeMap};
+use itertools::Itertools;
 use strum::IntoEnumIterator;
 
 pub const HARBOR_LOCATIONS: [EdgeIdx; 9] = [
@@ -149,51 +150,45 @@ fn generate_nodes() -> NodeMap {
 fn generate_faces() -> (FaceMap, FaceIdx) {
     let mut faces: FaceMap = HashMap::new();
     let mut tiles = random_faces();
-    let mut values = dice_values();
+    let values = dice_values();
     let mut knight_pos: FaceIdx = (0, 0);
 
+    let mut all_faces: Vec<FaceIdx> = vec![];
     let xs = [3, 4, 5, 4, 3];
     for y in 0..5u8 {
         for x in 0u8..xs[y as usize] {
-            let resource_type = tiles.pop().expect("Ran out of tiles?!");
-            let index: FaceIdx = (x, y);
-
-            //TODO: ensure 8,6 are not adjacent
-            let roll: u8;
-            let mut bandit = false;
-            if resource_type.is_some() {
-                roll = values.pop().expect("Ran out of numbers?");
-            } else {
-                roll = 7;
-                bandit = true;
-                knight_pos = index;
-            }
-
-            let mut nodes = [(0, 0); 6];
-            let is = x * 2;
-            for (idx, i) in (is..=is + 2).enumerate() {
-                let offset = if y <= 2 { 0 } else { 1i8 };
-                nodes[idx] = ((i as i8 + offset) as u8, y);
-            }
-
-            for (idx, i) in (is..=is + 2).enumerate() {
-                let offset = if y < 2 { 1 } else { 0 };
-                nodes[idx + 3] = ((i as i8 + offset) as u8, y + 1);
-            }
-
-            faces.insert(
-                index,
-                Face {
-                    resource_type,
-                    roll,
-                    index,
-                    bandit,
-                    nodes,
-                },
-            );
+            all_faces.push((x, y));
         }
     }
 
+    use rand::seq::SliceRandom;
+    all_faces.shuffle(&mut rand::thread_rng());
+
+    let mut high_value: Vec<FaceIdx> = vec![];
+    for roll in values {
+        let mut index = all_faces.pop().expect("Ran out of tiles?");
+
+        if roll == 8 || roll == 6 {
+            while neighbour(index, high_value.clone()) {
+                all_faces.push(index);
+                index = all_faces.remove(0);
+            }
+            high_value.push(index);
+        }
+
+        let bandit;
+        let resource_type;
+        if roll == 7 {
+            bandit = true;
+            knight_pos = index;
+            resource_type = None;
+        } else {
+            bandit = false;
+            resource_type = Some(tiles.pop().expect("Ran out of resources?!"));
+        }
+
+        faces.insert(index, Face::new(index, roll, resource_type, bandit));
+    }
     (faces, knight_pos)
 }
 
@@ -253,14 +248,14 @@ fn random_harbors() -> Vec<HarborResource> {
     harbors
 }
 
-fn random_faces() -> Vec<Option<Resource>> {
-    let woods = vec![Some(Resource::Wood); 4];
-    let bricks = vec![Some(Resource::Brick); 3];
-    let sheep = vec![Some(Resource::Sheep); 4];
-    let ores = vec![Some(Resource::Ore); 3];
-    let wheats = vec![Some(Resource::Wheat); 4];
+fn random_faces() -> Vec<Resource> {
+    let woods = vec![Resource::Wood; 4];
+    let bricks = vec![Resource::Brick; 3];
+    let sheep = vec![Resource::Sheep; 4];
+    let ores = vec![Resource::Ore; 3];
+    let wheats = vec![Resource::Wheat; 4];
 
-    let mut faces = vec![None];
+    let mut faces = vec![];
     faces.extend(woods);
     faces.extend(bricks);
     faces.extend(sheep);
@@ -276,22 +271,20 @@ fn random_faces() -> Vec<Option<Resource>> {
 fn dice_values() -> Vec<u8> {
     let mut values = vec![];
 
-    for i in 2u8..=12 {
-        if i == 7 {
-            continue;
-        }
-
-        values.push(i);
-
-        if i != 2 && i != 12 {
+    for i in 2..=12 {
+        if i != 7 {
             values.push(i);
+
+            if i != 2 && i != 12 {
+                values.push(i);
+            }
         }
     }
 
-    use rand::seq::SliceRandom;
-    values.shuffle(&mut rand::thread_rng());
+    values.sort_by(|x, y| i32::abs(x - 7).cmp(&i32::abs(y - 7)));
+    values.push(7);
 
-    values
+    values.iter().map(|x| *x as u8).collect_vec()
 }
 
 fn random_colors() -> Vec<PlayerColor> {
